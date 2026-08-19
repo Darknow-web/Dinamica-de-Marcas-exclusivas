@@ -1,29 +1,83 @@
 # 🐾 Reto Marcas Exclusivas — SuperPet
 
-Aplicativo web interactivo (tipo videojuego) para capacitar a los colaboradores de tienda en
-**marcas exclusivas, sus características, beneficios, presentaciones, juguetes y el protocolo de venta**.
+Aplicativo web interactivo para capacitar a los colaboradores de tienda en el
+**portafolio de marcas exclusivas** y en el **protocolo de venta SDOMMA**.
 
-Está pensado para entrar **escaneando un QR desde el celular**: no requiere instalación,
-funciona en cualquier navegador y guarda el avance en el propio equipo.
+Se entra escaneando un QR desde el celular: no requiere instalación y guarda el avance
+en el propio equipo.
 
 ---
 
 ## 🎮 Qué contiene
 
+### Se juega solo
 | Modo | Qué se practica |
 |---|---|
-| **Relaciona la Marca** | El clásico de las cartillas: unir cada **característica** con su **beneficio**, con las 6 duplas de cada marca desordenadas, cronómetro, racha y repaso final. |
-| **Arma la Pirámide** | Ubicar las 9 marcas en su nivel: Mainstream → Premium → Super Premium → Natural → Holístico. |
-| **Presentaciones** | Reconocer la marca por su foto de producto, la especie a la que va dirigida, sus presentaciones reales y su nivel de pirámide. |
-| **Zona Juguetes** | 4 retos: etapa de vida (cachorro/joven/adulto/senior), tipo ↔ beneficio, tamaño del perro y seguridad. |
-| **Role Play de Venta** | 6 clientes con necesidades reales; se atiende paso a paso con el protocolo **Bienvenida → Indaga → Ofrece → Venta cruzada → Afiliación → Cierre**, conectando la necesidad con la característica y el beneficio correctos. |
-| **Modo Equipos** | Reemplaza la dinámica física: sortea marcas por grupo, cronómetro de trabajo, pantalla de exposición donde el facilitador marca ✅/❌ y podio final. |
-| **Estudiar** | Todo el material del PDF consultable: marcas, pirámide, juguetes y protocolo. |
-| **Medallas / Ranking** | 9 medallas, niveles, XP y ranking local del dispositivo. |
-| **Modo Facilitador** | Genera el **QR de la URL** para proyectar, más la guía de cómo correr la dinámica en 45–60 min. |
+| **Relaciona la Ficha** | La dinámica de las cartillas: unir los 6 ingredientes de una ficha con sus 6 beneficios, contrarreloj. 14 fichas (7 de perro + 7 de gato). |
+| **Arma la Pirámide** | Ubicar cada marca en su nivel: Mainstream → Premium → Super Premium → Natural → Holístico, con los colores oficiales de la lámina. |
+| **Desafío de Marcas** | Quiz en 3 niveles. **Fácil** (20 s, ×1): marca, especie y nivel. **Medio** (15 s, ×2): presentaciones exactas e ingrediente ↔ beneficio. **Difícil** (10 s, ×3): posicionamiento, contra qué competidor peleamos y diferencias entre la versión perro y gato de una misma marca. |
+| **Atención al Cliente** | Simulación conversacional con 10 clientes distintos. |
 
-Cada interacción tiene animación (framer-motion), sonido sintetizado (Web Audio: click, acierto,
-error, racha, medalla, victoria), vibración háptica y confeti en los logros.
+### Se juega en equipo — Sala en Vivo
+| Etapa | Qué pasa |
+|---|---|
+| **Sala** | El facilitador abre una sala con código de 4 letras. Los conectados aparecen en vivo. |
+| **Sorteo** | La app reparte a las personas en equipos y distribuye **las 14 fichas de forma equitativa**, mezclando perro/gato y todos los niveles (con 4 equipos: 4/4/3/3). |
+| **Nombre del grupo** | Cada integrante propone y vota desde su celular; gana el más votado. |
+| **Exposición** | Cada equipo pasa adelante y el facilitador califica ✅/❌ dupla por dupla. |
+| **Ronda de velocidad** | La app sortea **un representante distinto por equipo en cada pregunta**. Solo él ve los botones; gana puntos por acertar y por rapidez. |
+| **Podio** | Animación con 1.º, 2.º y 3.º, y una tarjeta del equipo que más debe reforzar. |
+
+Cada interacción tiene animación, sonido sintetizado (Web Audio, sin archivos externos),
+vibración háptica y confeti en los logros. **22 medallas** en cuatro grupos y una tabla de
+clasificación que suma el puntaje individual **más** lo que aportó su equipo.
+
+---
+
+## 🤝 El role play con IA
+
+Ya no es un cuestionario de 6 pasos: es una **conversación con estado**.
+
+- El cliente llega con una frase y **su necesidad real está oculta** — solo aparece si se indaga bien.
+- Cada turno se puede responder **eligiendo una sugerencia o escribiendo con tus propias palabras**.
+- Hay **interés** y **confianza** que suben y bajan. Repetir algo que el cliente ya respondió lo molesta.
+- El cliente **lanza objeciones reales** ("en la veterinaria me lo dan más barato", "solo estaba mirando",
+  "mi perro no va a querer el cambio") y **se va si lo pierdes** — nunca aparece un "te equivocaste",
+  sino lo que diría una persona: *"Ya, gracias, voy a ver en otro lado."*
+- A mitad de la atención saltan **incidentes de servicio**: otro cliente interrumpe, se forma cola
+  en caja, se rompe un empaque. Atenderlos bien suma confianza.
+- Al terminar se entrega un **acta de venta**: nota por cada paso del SDOMMA, qué se llevó el
+  cliente, qué se hizo bien y qué mejorar.
+
+El paso 05 refleja la mecánica vigente: el cliente **escanea el QR de caja, se registra por
+WhatsApp en SuperPet Beneficios** y desbloquea desafíos que liberan cupones. Pedirle el DNI a
+mano cuenta como error.
+
+---
+
+## 🔌 Servicios externos (opcionales)
+
+La app **funciona completa sin configurar nada**. Ambos servicios degradan solos:
+
+| Servicio | Si está configurado | Si no |
+|---|---|---|
+| **Firebase** | Sala en vivo real entre celulares: conectados, equipos, pulsador | **Modo local**: el facilitador corre toda la dinámica desde su celular |
+| **Gemini** | El cliente del role play conversa y evalúa texto libre | **Modo guionado**: mismas objeciones y mismo cierre, sin internet |
+
+El estado de ambos se ve en **Modo Facilitador**.
+
+### Activar la sala en vivo
+1. Crea un proyecto en [console.firebase.google.com](https://console.firebase.google.com).
+2. Menú **Realtime Database** → Crear base de datos → modo de prueba.
+3. **Configuración del proyecto → Tus apps → Web (`</>`)** → registra la app.
+4. Pega los valores en [`src/config/firebase.ts`](src/config/firebase.ts). Listo.
+
+### Activar el cliente con IA
+La key se lee de `process.env.API_KEY`. **En Google AI Studio ya viene incluida**, no hay que hacer nada.
+En otro hosting, define `API_KEY` o `GEMINI_API_KEY` al construir.
+
+> ⚠️ Una API key en el navegador es visible para quien abra la app. Para una capacitación interna
+> es aceptable; si se publica al público conviene ponerla detrás de un proxy.
 
 ---
 
@@ -36,57 +90,57 @@ npm run build    # genera /dist listo para publicar
 npm run preview  # revisa el build
 ```
 
-### Publicar desde Google AI Studio / GitHub
-El proyecto es una app **Vite + React + TypeScript** estándar, con `base: './'`, así que el
-contenido de `dist/` funciona en cualquier hosting estático (AI Studio, GitHub Pages, Vercel, Netlify).
-Una vez publicado, entra a **Modo Facilitador** dentro del app: ahí se genera automáticamente el
-**QR de la URL real** para proyectar o imprimir.
+Es una app **Vite + React + TypeScript** con `base: './'`, así que `dist/` funciona en
+cualquier hosting estático (AI Studio, GitHub Pages, Vercel, Netlify).
+Los SDK de Firebase y Gemini se descargan **solo cuando se usan**, así que el arranque
+pesa ~150 kB comprimidos.
+
+### Repartir el acceso
+En **Modo Facilitador** se genera el QR de la URL real.
+- **Lima:** proyecta o imprime el QR.
+- **Provincia:** comparte el link por WhatsApp; para la sala en vivo se suma el código de 4 letras.
 
 ---
 
 ## 🎨 Colores corporativos
 
-Toda la paleta vive en las variables de `:root` de [`src/styles/global.css`](src/styles/global.css).
-Los valores actuales se extrajeron directamente del material PDF:
+Todo vive en las variables `:root` de [`src/styles/global.css`](src/styles/global.css).
 
-| Variable | Valor | Uso |
-|---|---|---|
-| `--sp-red` | `#FF1209` | Rojo SuperPet, botón principal |
-| `--sp-yellow` | `#FFC800` | Acento, XP, resaltados |
-| `--sp-cream` | `#FFE699` | Acento suave |
-| `--tier-mainstream` … `--tier-holistico` | tomados de la pirámide del material | Niveles nutricionales |
+| Rol | Color |
+|---|---|
+| Rojo SuperPet | `#E21600` |
+| Azul Oscuro (fondo) | `#060643` |
+| Arena | `#F4D0A8` |
+| Beige | `#FFECE5` |
+| SDOMMA | `#E21600` · `#FFC107` · `#00C4E8` · `#C42BB5` · `#3B82F6` |
+| Niveles | `#FFCC31` · `#FF3131` · `#8B58B3` · `#31BEF3` · `#318BCC` |
 
-**Para aplicar el manual de marca oficial basta con cambiar esas variables**; no hay colores
-corporativos escritos a mano en ningún componente. Los colores propios de cada marca de alimento
-están en `src/data/brands.ts` (`color` y `color2`).
+Cada marca declara su `color` y su `logoInk` en `src/data/brands.ts`: el logotipo se muestra
+sobre una placa de su propio color, aclarada u oscurecida según la tinta del logo para que
+ninguno quede ilegible.
 
 ---
 
-## 📦 Contenido y assets
-
-- Los **logotipos**, las **fotos de presentaciones** y las **imágenes de juguetes** se extrajeron del
-  PDF original y viven en `public/brands`, `public/products` y `public/toys`.
-- El **logo SuperPet** está en `public/logo/superpet.png`.
-- Cada marca declara `logoOnDark` para que los logotipos de tinta clara (DOGXTREME, CATXTREME,
-  CATZILLA) se muestren sobre placa oscura y siempre sean legibles.
-
-### Dónde editar el contenido
+## 📦 Dónde editar el contenido
 
 | Archivo | Qué contiene |
 |---|---|
-| `src/data/brands.ts` | Las 9 marcas: nivel, especie, las 6 duplas característica ↔ beneficio y las presentaciones. |
-| `src/data/toys.ts` | Juguetes por etapa, tipos y beneficios, tamaños y reglas de seguridad. |
-| `src/data/roleplay.ts` | Los 6 casos de role play y las opciones de cada paso del protocolo. |
+| `src/data/brands.ts` | Las 14 fichas: nivel, especie, presentaciones y las 6 duplas ingrediente → beneficio |
+| `src/data/tiers.ts` | Los 5 niveles con su color y su descripción de cliente objetivo |
+| `src/data/positioning.ts` | Matriz de posicionamiento y marcas de la competencia |
+| `src/data/protocol.ts` | Los 6 pasos del SDOMMA con su checklist y guion |
+| `src/data/catalog.ts` | Catálogo de venta cruzada y el programa SuperPet Beneficios |
+| `src/data/clients.ts` | Los 10 casos de cliente con objeciones, trampas e incidentes |
+| `src/data/quiz.ts` | Generador de preguntas de los 3 niveles |
 
-> ⚠️ **Nota sobre las presentaciones:** los nombres y pesos se leyeron de las fotos de producto del
-> PDF. Antes de la capacitación conviene validarlos contra el maestro de productos vigente y
-> corregirlos en `src/data/brands.ts` si hiciera falta.
+Los logotipos, fotos de producto y colores se extrajeron del material oficial y viven en
+`public/brands/` y `public/products/`. Si dejas los archivos oficiales del logo SuperPet en
+`public/logo/`, se reemplazan sin tocar código.
 
 ---
 
 ## 📱 Compatibilidad
 
-- Optimizado para celular (360–430 px) y usable en tablet y escritorio.
-- Botones grandes, textos de alto contraste y una sola acción por pantalla, pensado para
-  colaboradores con poca familiaridad con la tecnología.
-- El avance, las medallas y el ranking se guardan en `localStorage` del navegador de cada equipo.
+Optimizado para celular (360–430 px) y usable en tablet y escritorio. Botones grandes, alto
+contraste y una sola acción por pantalla, pensado para colaboradores con poca familiaridad
+con la tecnología. El avance se guarda en `localStorage` de cada equipo.

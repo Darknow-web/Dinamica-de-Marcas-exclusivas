@@ -32,12 +32,13 @@ export function Button({
 }: {
   children: ReactNode;
   onClick?: () => void;
-  variant?: 'default' | 'primary' | 'gold' | 'ghost';
+  variant?: 'default' | 'primary' | 'gold' | 'ghost' | 'danger';
   disabled?: boolean;
   style?: React.CSSProperties;
   className?: string;
 }) {
-  const cls = `btn ${variant === 'primary' ? 'btn-primary' : variant === 'gold' ? 'btn-gold' : variant === 'ghost' ? 'btn-ghost' : ''} ${className}`;
+  const map = { primary: 'btn-primary', gold: 'btn-gold', ghost: 'btn-ghost', danger: 'btn-danger', default: '' } as const;
+  const cls = `btn ${map[variant]} ${className}`;
   return (
     <motion.button
       className={cls}
@@ -169,18 +170,57 @@ export function Counter({ to, prefix = '' }: { to: number; prefix?: string }) {
   return <>{prefix}{n.toLocaleString('es-PE')}</>;
 }
 
-/* ---------------- Placa de logo (fondo según la tinta del logotipo) ---------------- */
+/* ---------------- Placa de logo sobre el color de la marca ---------------- */
+
+/**
+ * Muestra el logotipo sobre una placa del color de su propia marca.
+ * La placa se aclara u oscurece según la tinta del logotipo, para que
+ * ninguno quede ilegible: los logos blancos van sobre placa oscura de su
+ * color, y los de tinta oscura sobre una placa clara teñida con su color.
+ */
 export function LogoPlate({
-  logo, name, onDark, h = 30, minW,
-}: { logo: string; name: string; onDark: boolean; h?: number; minW?: number }) {
+  logo, name, color, ink = 'dark', h = 30, minW,
+}: { logo: string; name: string; color: string; ink?: 'light' | 'dark'; h?: number; minW?: number }) {
+  const onDark = ink === 'light';
   return (
-    <div style={{
-      background: onDark ? '#10151D' : '#FFFFFF',
-      border: onDark ? '1px solid rgba(255,255,255,.18)' : 'none',
-      borderRadius: 11, padding: '6px 9px', minWidth: minW,
-      display: 'grid', placeItems: 'center', flexShrink: 0,
-    }}>
-      <img src={logo} alt={name} style={{ height: h, maxWidth: minW ? minW - 18 : 96, objectFit: 'contain', display: 'block' }} />
+    <div
+      style={{
+        background: onDark
+          ? `linear-gradient(160deg, ${color}, ${color}D0)`
+          : `linear-gradient(160deg, #FFFFFF, ${color}26)`,
+        border: `1px solid ${onDark ? 'rgba(255,255,255,.34)' : 'rgba(0,0,0,.14)'}`,
+        borderRadius: 12, padding: '7px 10px', minWidth: minW,
+        display: 'grid', placeItems: 'center', flexShrink: 0,
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,.3)',
+      }}
+    >
+      <img
+        src={logo}
+        alt={name}
+        style={{ height: h, maxWidth: minW ? minW - 20 : 96, objectFit: 'contain', display: 'block' }}
+      />
+    </div>
+  );
+}
+
+/* ---------------- Cabecera de marca ---------------- */
+export function BrandHero({
+  brand, sub, compact,
+}: { brand: { name: string; logo: string; color: string; color2: string; tagline: string; logoInk: 'light' | 'dark' }; sub?: string; compact?: boolean }) {
+  return (
+    <div
+      className="brand-hero"
+      style={{ background: `linear-gradient(120deg, ${brand.color}, ${brand.color2})`, padding: compact ? 10 : 14 }}
+    >
+      <LogoPlate logo={brand.logo} name={brand.name} color={brand.color} ink={brand.logoInk} h={compact ? 26 : 32} minW={compact ? 96 : 108} />
+      <div className="grow" style={{ textAlign: 'left' }}>
+        <div style={{ fontWeight: 900, fontSize: compact ? 13 : 15, color: '#fff', textShadow: '0 1px 5px rgba(0,0,0,.6)' }}>
+          {brand.name}
+        </div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', opacity: 0.94, textShadow: '0 1px 4px rgba(0,0,0,.5)' }}>
+          {sub ?? brand.tagline}
+        </div>
+      </div>
     </div>
   );
 }

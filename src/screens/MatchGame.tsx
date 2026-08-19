@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import { BRANDS, TIERS } from '../data/brands';
-import type { Brand } from '../data/brands';
-import { Bar, Button, ComboFx, Screen, TopBar, useToast, Counter, LogoPlate } from '../components/UI';
+import { BRANDS, SPECIES_EMOJI, SPECIES_LABEL } from '../data/brands';
+import type { Brand, Species } from '../data/brands';
+import { TIERS } from '../data/tiers';
+import { Bar, BrandHero, Button, ComboFx, Counter, LogoPlate, Screen, TopBar, useToast } from '../components/UI';
 import { burst, bigWin } from '../components/fx';
 import { sfx, haptic } from '../game/audio';
 import { shuffle, fmtTime } from '../game/utils';
@@ -20,22 +21,34 @@ export default function MatchGame({
   mastered: string[];
 }) {
   const [brand, setBrand] = useState<Brand | null>(null);
-
   if (!brand) return <BrandPicker onExit={onExit} onPick={setBrand} mastered={mastered} />;
   return <MatchBoard brand={brand} onExit={() => setBrand(null)} onFinish={onFinish} />;
 }
 
 /* ------------------------------------------------------------------ */
 function BrandPicker({ onExit, onPick, mastered }: { onExit: () => void; onPick: (b: Brand) => void; mastered: string[] }) {
+  const [sp, setSp] = useState<Species>('perro');
+  const list = BRANDS.filter((b) => b.species === sp);
+
   return (
     <Screen k="pick">
-      <TopBar title="Relaciona la Marca" sub="Elige con qué marca quieres jugar" onBack={onExit} />
+      <TopBar title="Relaciona la Ficha" sub="Elige la marca con la que quieres jugar" onBack={onExit} />
       <div className="card card-tight hint">
-        Igual que con las cartillas: te damos las <b>características</b> y los <b>beneficios</b> desordenados.
-        Tu misión es unir cada uno con su par. 🔗
+        Igual que con las cartillas: te damos los <b>ingredientes</b> y los <b>beneficios</b> desordenados.
+        Únelos correctamente antes de que se acabe el tiempo. 🔗
       </div>
+
+      <div className="row" style={{ gap: 8 }}>
+        {(['perro', 'gato'] as Species[]).map((s) => (
+          <button key={s} className={`chip grow ${sp === s ? 'on' : ''}`} style={{ padding: '12px 0', fontSize: 15 }}
+            onClick={() => { setSp(s); sfx.select(); }}>
+            {SPECIES_EMOJI[s]} {SPECIES_LABEL[s]}
+          </button>
+        ))}
+      </div>
+
       <div className="stack" style={{ gap: 8 }}>
-        {BRANDS.map((b, i) => {
+        {list.map((b, i) => {
           const t = TIERS[b.tier];
           const done = mastered.includes(b.id);
           return (
@@ -44,11 +57,17 @@ function BrandPicker({ onExit, onPick, mastered }: { onExit: () => void; onPick:
               whileTap={{ scale: 0.97 }}
               style={{ background: `linear-gradient(120deg, ${b.color}, ${b.color2})` }}
               onClick={() => { sfx.whoosh(); onPick(b); }}>
-              <LogoPlate logo={b.logo} name={b.name} onDark={b.logoOnDark} h={32} minW={106} />
-              <div className="grow" style={{ textAlign: 'left', minWidth: 0 }}>
-                <div style={{ fontWeight: 900, fontSize: 15, color: '#fff', textShadow: '0 1px 4px rgba(0,0,0,.5)' }}>{b.name}</div>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', opacity: 0.9 }}>
-                  {t.label} · {b.species === 'ambos' ? 'perro y gato' : b.species}
+              <LogoPlate logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={30} minW={104} />
+              <div className="grow" style={{ textAlign: 'left' }}>
+                <div style={{ fontWeight: 900, fontSize: 14.5, color: '#fff', textShadow: '0 1px 5px rgba(0,0,0,.6)' }}>{b.name}</div>
+                <div className="row" style={{ gap: 5, marginTop: 3 }}>
+                  <span style={{
+                    fontSize: 9.5, fontWeight: 900, padding: '2px 7px', borderRadius: 999,
+                    background: t.color, color: t.ink, letterSpacing: .3,
+                  }}>{t.label.toUpperCase()}</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, color: '#fff', opacity: .92 }}>
+                    {b.presentations.join(' · ')}
+                  </span>
                 </div>
               </div>
               <div style={{ fontSize: 22 }}>{done ? '✅' : '▶'}</div>
@@ -81,13 +100,14 @@ function MatchBoard({
   const [score, setScore] = useState(0);
   const { toast, show } = useToast();
   const lock = useRef(false);
+  const solvedCount = useRef(0);
 
   useEffect(() => {
-    const f = brand.pairs.map((p, i) => ({ key: `f${i}`, idx: i, side: 'f' as Side, text: p.feature, icon: p.icon }));
-    const b = brand.pairs.map((p, i) => ({ key: `b${i}`, idx: i, side: 'b' as Side, text: p.benefit, icon: '✨' }));
-    setLeft(shuffle(f));
-    setRight(shuffle(b));
+    setLeft(shuffle(brand.pairs.map((p, i) => ({ key: `f${i}`, idx: i, side: 'f' as Side, text: p.feature, icon: p.icon }))));
+    setRight(shuffle(brand.pairs.map((p, i) => ({ key: `b${i}`, idx: i, side: 'b' as Side, text: p.benefit, icon: '✨' }))));
   }, [brand]);
+
+  useEffect(() => { solvedCount.current = solved.length; }, [solved]);
 
   useEffect(() => {
     if (done) return;
@@ -110,18 +130,11 @@ function MatchBoard({
     if (done) return;
     setDone(true);
     const perfect = won && mistakes === 0;
-    const base = solvedCountRef.current * 100;
-    const timeBonus = won ? time * 6 : 0;
-    const comboBonus = bestCombo * 25;
-    const perfectBonus = perfect ? 300 : 0;
-    const xp = base + timeBonus + comboBonus + perfectBonus;
+    const xp = solvedCount.current * 110 + (won ? time * 6 : 0) + bestCombo * 25 + (perfect ? 350 : 0);
     setScore(xp);
-    if (won) { bigWin(); sfx.win(); } else { sfx.lose(); }
+    if (won) { bigWin(); sfx.win(); } else sfx.lose();
     onFinish({ brandId: brand.id, xp, perfect, combo: bestCombo });
   };
-
-  const solvedCountRef = useRef(0);
-  useEffect(() => { solvedCountRef.current = solved.length; }, [solved]);
 
   const tap = (it: Item) => {
     if (done || lock.current || solved.includes(it.idx)) return;
@@ -154,33 +167,32 @@ function MatchBoard({
     }
   };
 
-  const pairsDone = solved.length;
   const total = brand.pairs.length;
 
   if (done) {
-    const won = pairsDone === total;
+    const won = solved.length === total;
     return (
       <Screen k="res">
         <TopBar title="Resultado" onBack={onExit} />
-        <motion.div className="card center stack" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+        <motion.div className="card center stack" initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 240, damping: 18 }}>
-          <div style={{ fontSize: 64 }}>{won ? (mistakes === 0 ? '🏆' : '🎉') : '⏰'}</div>
-          <h1 style={{ fontSize: 26 }}>
+          <div style={{ fontSize: 62 }}>{won ? (mistakes === 0 ? '🏆' : '🎉') : '⏰'}</div>
+          <h1 style={{ fontSize: 25 }}>
             {won ? (mistakes === 0 ? '¡PERFECTO!' : '¡LO LOGRASTE!') : '¡SE ACABÓ EL TIEMPO!'}
           </h1>
-          <div className="hint">{brand.name}</div>
-          <div style={{ fontSize: 44, fontWeight: 900, color: 'var(--sp-yellow)' }}>
-            <Counter to={score} /> <span style={{ fontSize: 18 }}>XP</span>
+          <div className="hint">{brand.name} · {SPECIES_LABEL[brand.species]}</div>
+          <div style={{ fontSize: 42, fontWeight: 900, color: 'var(--gold)' }}>
+            <Counter to={score} /> <span style={{ fontSize: 17 }}>XP</span>
           </div>
-          <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
-            <span className="pill">✅ {pairsDone}/{total} pares</span>
+          <div className="row wrap" style={{ justifyContent: 'center' }}>
+            <span className="pill">✅ {solved.length}/{total}</span>
             <span className="pill">🔥 racha x{bestCombo}</span>
-            <span className="pill">❌ {mistakes} errores</span>
+            <span className="pill">❌ {mistakes}</span>
           </div>
         </motion.div>
 
         <div className="card stack" style={{ gap: 8 }}>
-          <h3 style={{ fontSize: 15 }}>Repasa las respuestas correctas</h3>
+          <h3 style={{ fontSize: 15 }}>Repasa las duplas correctas</h3>
           {brand.pairs.map((p, i) => (
             <div key={i} className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
               <div style={{ fontSize: 18 }}>{p.icon}</div>
@@ -190,9 +202,14 @@ function MatchBoard({
               </div>
             </div>
           ))}
+          <hr className="sep" />
+          <div className="tiny">PRESENTACIONES</div>
+          <div className="row wrap" style={{ gap: 6 }}>
+            {brand.presentations.map((p) => <span key={p} className="pill" style={{ fontSize: 11 }}>{p}</span>)}
+          </div>
         </div>
 
-        <Button variant="primary" onClick={onExit}>Elegir otra marca</Button>
+        <Button variant="primary" onClick={onExit}>Elegir otra ficha</Button>
       </Screen>
     );
   }
@@ -201,25 +218,17 @@ function MatchBoard({
     <Screen k="board">
       <TopBar
         title={brand.name}
-        sub={`${pairsDone}/${total} pares · ${TIERS[brand.tier].label}`}
+        sub={`${solved.length}/${total} · ${SPECIES_LABEL[brand.species]} · ${TIERS[brand.tier].label}`}
         onBack={onExit}
         right={<div className="pill" style={{ background: time <= 15 ? 'var(--bad)' : undefined }}>⏱ {fmtTime(time)}</div>}
       />
-      <Bar value={pairsDone} max={total} thin />
-
-      <div className="brand-hero" style={{ background: `linear-gradient(120deg, ${brand.color}, ${brand.color2})`, padding: 10 }}>
-        <LogoPlate logo={brand.logo} name={brand.name} onDark={brand.logoOnDark} h={26} minW={94} />
-        <div className="grow" style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 4px rgba(0,0,0,.5)' }}>
-          {brand.tagline}
-        </div>
-      </div>
-
-      <div className="hint center">Toca una <b>característica</b> y luego su <b>beneficio</b>.</div>
+      <Bar value={solved.length} max={total} thin />
+      <BrandHero brand={brand} compact />
+      <div className="hint center">Toca un <b>ingrediente</b> y luego su <b>beneficio</b>.</div>
 
       <div className="match-grid">
-        <div className="col-title">Características</div>
+        <div className="col-title">Ingredientes</div>
         <div className="col-title">Beneficios</div>
-
         <div className="stack" style={{ gap: 7 }}>
           <AnimatePresence>
             {left.map((it) => (
@@ -247,15 +256,12 @@ function Tile({ it, sel, ok, err, onTap }: { it: Item; sel: boolean; ok: boolean
     <motion.button
       layout
       className={`tile ${sel ? 'sel' : ''} ${ok ? 'ok' : ''} ${err ? 'err' : ''}`}
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
+      initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
       transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-      onClick={onTap}
-      disabled={ok}
+      onClick={onTap} disabled={ok}
     >
       <span className="emo">{ok ? '✅' : it.icon}</span>
       <span>{it.text}</span>
     </motion.button>
   );
 }
-

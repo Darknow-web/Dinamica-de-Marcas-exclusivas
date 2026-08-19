@@ -1,45 +1,61 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState } from 'react';
-import { CASES, PROTOCOL } from '../data/roleplay';
-import type { Case } from '../data/roleplay';
-import { brandById } from '../data/brands';
-import { Button, Screen, TopBar, Counter, LogoPlate } from '../components/UI';
+import { useEffect, useRef, useState } from 'react';
+import { CASES } from '../data/clients';
+import type { ClientCase } from '../data/clients';
+import { PROTOCOL, STEP_ORDER } from '../data/protocol';
+import { LOYALTY } from '../data/catalog';
+import { SPECIES_EMOJI } from '../data/brands';
+import { applyTurn, buildActa, currentStep, newSim, pendingChecks } from '../game/salesEngine';
+import type { Acta, SimState } from '../game/salesEngine';
+import { resolveTurn, suggestions, aiAvailable } from '../ai/salesCoach';
+import { BrandHero, Button, Counter, Screen, TopBar } from '../components/UI';
 import { burst, bigWin } from '../components/fx';
 import { sfx, haptic } from '../game/audio';
-import { shuffle } from '../game/utils';
 
-export default function RolePlay({
-  onExit, onFinish,
-}: { onExit: () => void; onFinish: (r: { xp: number; perfect: boolean }) => void }) {
-  const [caso, setCaso] = useState<Case | null>(null);
+export interface RoleResult { xp: number; won: boolean; perfect: boolean; objections: number; cross: number; affiliated: boolean }
+
+export default function RolePlay({ onExit, onFinish }: { onExit: () => void; onFinish: (r: RoleResult) => void }) {
+  const [caso, setCaso] = useState<ClientCase | null>(null);
   if (!caso) return <CasePicker onExit={onExit} onPick={setCaso} />;
-  return <Play caso={caso} onExit={() => setCaso(null)} onFinish={onFinish} />;
+  return <Sim caso={caso} onExit={() => setCaso(null)} onFinish={onFinish} />;
 }
 
-function CasePicker({ onExit, onPick }: { onExit: () => void; onPick: (c: Case) => void }) {
+/* ─────────────────── Elegir cliente ─────────────────── */
+function CasePicker({ onExit, onPick }: { onExit: () => void; onPick: (c: ClientCase) => void }) {
+  const dots = (n: number) => '●'.repeat(n) + '○'.repeat(3 - n);
   return (
     <Screen k="rp-pick">
-      <TopBar title="Role Play de Venta" sub="Elige tu cliente" onBack={onExit} />
-      <div className="card card-tight stack" style={{ gap: 8 }}>
+      <TopBar title="Atención al Cliente" sub="Elige a quién vas a atender" onBack={onExit} />
+      <div className="card card-tight stack" style={{ gap: 9 }}>
         <div className="hint">
-          Atiende al cliente siguiendo los <b>6 pasos del protocolo</b> y conecta su necesidad con la
-          <b> característica y el beneficio</b> de la marca correcta.
+          Un cliente real entra a tu tienda. <b>Conversa con él</b>: elige una respuesta o escríbela
+          con tus palabras. Si no lo convences, se va — como en la vida real.
         </div>
-        <div className="row wrap" style={{ gap: 6 }}>
-          {PROTOCOL.map((p) => <span key={p.key} className="pill" style={{ fontSize: 11 }}>{p.icon} {p.label}</span>)}
+        <div className="row wrap" style={{ gap: 5 }}>
+          {PROTOCOL.map((p) => (
+            <span key={p.id} className="pill" style={{ fontSize: 10, background: p.color, color: p.ink, border: 0 }}>
+              {p.letter} · {p.label}
+            </span>
+          ))}
         </div>
+        <div className="tiny">{aiAvailable ? '🤖 Cliente con IA activa' : '📋 Modo guionado (sin internet o sin API key)'}</div>
       </div>
+
       <div className="stack" style={{ gap: 9 }}>
         {CASES.map((c, i) => (
           <motion.button key={c.id} className="card card-tight row" style={{ textAlign: 'left', gap: 12 }}
-            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
+            initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
             whileTap={{ scale: 0.97 }} onClick={() => { sfx.whoosh(); onPick(c); }}>
-            <div style={{ fontSize: 38 }}>{c.avatar}</div>
-            <div className="grow" style={{ minWidth: 0 }}>
-              <h3 style={{ fontSize: 16 }}>{c.client}</h3>
-              <div className="hint">{c.need}</div>
+            <div style={{ fontSize: 36 }}>{c.avatar}</div>
+            <div className="grow">
+              <div className="row" style={{ gap: 6 }}>
+                <h3 style={{ fontSize: 16 }}>{c.name}</h3>
+                <span className="pill" style={{ fontSize: 9.5, padding: '2px 7px' }}>{SPECIES_EMOJI[c.species]}</span>
+              </div>
+              <div className="hint">{c.pet}</div>
+              <div className="tiny" style={{ color: 'var(--gold)', marginTop: 3 }}>Dificultad {dots(c.level)}</div>
             </div>
-            <div style={{ fontSize: 20, opacity: 0.5 }}>›</div>
+            <div style={{ fontSize: 20, opacity: .5 }}>›</div>
           </motion.button>
         ))}
       </div>
@@ -47,136 +63,226 @@ function CasePicker({ onExit, onPick }: { onExit: () => void; onPick: (c: Case) 
   );
 }
 
-function Play({ caso, onExit, onFinish }: { caso: Case; onExit: () => void; onFinish: (r: { xp: number; perfect: boolean }) => void }) {
-  const [i, setI] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [right, setRight] = useState(0);
-  const [firstTry, setFirstTry] = useState(0);
-  const [tries, setTries] = useState(0);
-  const [done, setDone] = useState(false);
-  const [score, setScore] = useState(0);
-  const [opts] = useState(() => caso.steps.map((s) => shuffle(s.options.map((_, k) => k))));
+/* ─────────────────── La simulación ─────────────────── */
+function Sim({ caso, onExit, onFinish }: { caso: ClientCase; onExit: () => void; onFinish: (r: RoleResult) => void }) {
+  const [sim, setSim] = useState<SimState>(() => newSim(caso));
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [acta, setActa] = useState<Acta | null>(null);
+  const [showSug, setShowSug] = useState(true);
+  const endRef = useRef<HTMLDivElement>(null);
 
-  const step = caso.steps[i];
-  const brand = brandById(caso.brandId);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [sim.chat, busy]);
 
-  const choose = (k: number) => {
-    if (picked !== null) return;
-    setPicked(k);
-    setTries((t) => t + 1);
-    const ok = step.options[k].ok;
-    haptic(ok ? [10, 40, 12] : [24, 60, 24]);
-    if (ok) {
-      setRight((r) => r + 1);
-      if (tries === i) setFirstTry((f) => f + 1);
-      sfx.correct();
-      burst(0.5, 0.5);
-    } else {
-      sfx.wrong();
+  const step = currentStep(sim);
+  const stepIdx = STEP_ORDER.indexOf(sim.step);
+
+  const send = async (msg: string) => {
+    const clean = msg.trim();
+    if (!clean || busy || sim.over) return;
+    setBusy(true);
+    setText('');
+    sfx.select();
+    haptic(10);
+
+    const { result } = await resolveTurn(sim, clean);
+    let next = applyTurn(sim, result, clean);
+
+    // Evento de servicio a mitad de la atención
+    if (caso.incident && !next.incidentShown && next.turns >= caso.incident.at && !next.over) {
+      next = { ...next, incidentShown: true, chat: [...next.chat, { who: 'sys', text: `⚠️ ${caso.incident.text}` }] };
+    }
+
+    setSim(next);
+    setBusy(false);
+
+    if (result.interesDelta > 5) { sfx.correct(); burst(0.5, 0.4); }
+    else if (result.interesDelta < -5) sfx.wrong();
+
+    if (next.over) {
+      const a = buildActa(next);
+      setActa(a);
+      if (a.ending === 'vendido') { bigWin(); sfx.win(); } else sfx.lose();
+      onFinish({
+        xp: a.xp,
+        won: a.ending === 'vendido',
+        perfect: a.ending === 'vendido' && next.interes >= 55 && a.stepScores.every((s) => s.done === s.total),
+        objections: a.objectionsSolved,
+        cross: a.ticket.length,
+        affiliated: next.checks.fideliza.includes('qr'),
+      });
     }
   };
 
-  const next = () => {
-    if (i + 1 >= caso.steps.length) {
-      const perfect = firstTry === caso.steps.length;
-      const xp = right * 180 + (perfect ? 500 : 0);
-      setScore(xp);
-      setDone(true);
-      bigWin();
-      sfx.win();
-      onFinish({ xp, perfect });
-    } else {
-      sfx.levelUp();
-      setI(i + 1);
-      setPicked(null);
-    }
-  };
+  if (acta) return <ActaView acta={acta} caso={caso} sim={sim} onExit={onExit} />;
 
-  if (done) {
-    return (
-      <Screen k="rp-res">
-        <TopBar title="Cierre del caso" onBack={onExit} />
-        <motion.div className="card center stack" initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-          <div style={{ fontSize: 60 }}>{firstTry === caso.steps.length ? '⭐' : '🎭'}</div>
-          <h1 style={{ fontSize: 23 }}>
-            {firstTry === caso.steps.length ? '¡ATENCIÓN PERFECTA!' : '¡CASO CERRADO!'}
-          </h1>
-          <div className="hint">{caso.client} · {brand.name}</div>
-          <div style={{ fontSize: 40, fontWeight: 900, color: 'var(--sp-yellow)' }}>
-            <Counter to={score} /> <span style={{ fontSize: 16 }}>XP</span>
-          </div>
-          <span className="pill">🎯 {firstTry}/{caso.steps.length} pasos al primer intento</span>
-        </motion.div>
-
-        <div className="card stack" style={{ gap: 10 }}>
-          <h3 style={{ fontSize: 15 }}>La marca de este caso</h3>
-          <div className="brand-hero" style={{ background: `linear-gradient(120deg, ${brand.color}, ${brand.color2})`, padding: 10 }}>
-            <LogoPlate logo={brand.logo} name={brand.name} onDark={brand.logoOnDark} h={26} minW={96} />
-            <div className="grow" style={{ fontSize: 11, fontWeight: 800, color: '#fff', textShadow: '0 1px 4px rgba(0,0,0,.5)' }}>
-              {brand.tagline}
-            </div>
-          </div>
-          {brand.pairs.slice(0, 4).map((p, k) => (
-            <div key={k} className="row" style={{ alignItems: 'flex-start', gap: 8 }}>
-              <span style={{ fontSize: 17 }}>{p.icon}</span>
-              <div><div style={{ fontSize: 12.5, fontWeight: 900 }}>{p.feature}</div><div className="hint">→ {p.benefit}</div></div>
-            </div>
-          ))}
-        </div>
-
-        <Button variant="primary" onClick={onExit}>Atender otro cliente</Button>
-      </Screen>
-    );
-  }
+  const sug = suggestions(sim);
 
   return (
-    <Screen k={`rp-${i}`}>
-      <TopBar title={caso.client} sub={`Paso ${i + 1}/6 · ${PROTOCOL[i].label}`} onBack={onExit}
-        right={<div className="pill">{step.icon}</div>} />
+    <Screen k="rp-sim">
+      <TopBar title={caso.name} sub={`${step.n} · ${step.label}`} onBack={onExit}
+        right={<span className="pill" style={{ background: step.color, color: step.ink, border: 0 }}>{step.letter}</span>} />
 
       <div className="stepper">
-        {caso.steps.map((_, k) => <i key={k} className={k < i ? 'done' : k === i ? 'now' : ''} />)}
+        {PROTOCOL.map((p, k) => (
+          <i key={p.id} className={sim.stepsDone.includes(p.id) ? 'done' : k === stepIdx ? 'now' : ''} />
+        ))}
       </div>
 
-      <motion.div className="card card-tight row" initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ gap: 10 }}>
-        <motion.div style={{ fontSize: 40 }} animate={{ rotate: [0, -5, 5, 0] }} transition={{ repeat: Infinity, duration: 3 }}>
-          {caso.avatar}
-        </motion.div>
-        <div className="grow">
-          <div className="tiny">NECESIDAD DEL CLIENTE</div>
-          <div style={{ fontSize: 13, fontWeight: 800 }}>{caso.need}</div>
+      <div className="meters">
+        <div className="meter">
+          <div className="lbl"><span>INTERÉS</span><span style={{ color: sim.interes < 30 ? 'var(--bad)' : 'var(--ok)' }}>{sim.interes}</span></div>
+          <div className={`bar thin ${sim.interes < 30 ? 'bad' : 'ok'}`}><i style={{ width: `${sim.interes}%` }} /></div>
+        </div>
+        <div className="meter">
+          <div className="lbl"><span>CONFIANZA</span><span>{sim.confianza}</span></div>
+          <div className="bar thin"><i style={{ width: `${sim.confianza}%` }} /></div>
+        </div>
+      </div>
+
+      <div className="card card-tight stack" style={{ gap: 8, maxHeight: '46vh', overflowY: 'auto' }}>
+        <div className="row" style={{ gap: 9 }}>
+          <div style={{ fontSize: 30 }}>{caso.avatar}</div>
+          <div className="grow">
+            <div className="tiny">{caso.pet}</div>
+            <div style={{ fontSize: 12, fontWeight: 800 }}>{caso.personality}</div>
+          </div>
+        </div>
+        <hr className="sep" />
+        <div className="chat">
+          {sim.chat.map((l, k) => (
+            <motion.div key={k} className={`bubble ${l.who}`}
+              initial={{ opacity: 0, y: 12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}>
+              {l.text}
+            </motion.div>
+          ))}
+          {busy && (
+            <div className="bubble client"><span className="typing"><i /><i /><i /></span></div>
+          )}
+          <div ref={endRef} />
+        </div>
+      </div>
+
+      {sim.openObjection && (
+        <div className="card card-tight" style={{ borderLeft: '5px solid var(--bad)', background: 'rgba(255,90,77,.10)' }}>
+          <div className="tiny">OBJECIÓN SIN RESOLVER</div>
+          <div style={{ fontSize: 13, fontWeight: 900 }}>“{sim.openObjection}”</div>
+        </div>
+      )}
+
+      <div className="card card-tight stack" style={{ gap: 8 }}>
+        <div className="row-between">
+          <div className="tiny">PASO {step.n} · {step.label}</div>
+          <button className="tiny" style={{ background: 'none', textDecoration: 'underline' }}
+            onClick={() => { setShowSug(!showSug); sfx.tap(); }}>
+            {showSug ? 'ocultar ideas' : 'ver ideas'}
+          </button>
+        </div>
+
+        <AnimatePresence>
+          {showSug && (
+            <motion.div className="stack" style={{ gap: 7, overflow: 'hidden' }}
+              initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+              {sug.map((s, k) => (
+                <motion.button key={k} className="opt" style={{ fontSize: 13.5, padding: '12px 14px' }}
+                  whileTap={{ scale: 0.98 }} disabled={busy} onClick={() => send(s)}>
+                  {s}
+                </motion.button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="stack" style={{ gap: 5 }}>
+          <div className="tiny">TE FALTA</div>
+          {pendingChecks(sim).map((c) => (
+            <div key={c.key} className="hint">○ {c.label}</div>
+          ))}
+          {!pendingChecks(sim).length && <div className="hint" style={{ color: 'var(--ok)' }}>✅ Paso completo</div>}
+        </div>
+
+        <textarea className="field" placeholder="…o díselo con tus palabras" value={text}
+          onChange={(e) => setText(e.target.value)} disabled={busy} rows={2} />
+        <Button variant="primary" disabled={busy || !text.trim()} onClick={() => send(text)}>
+          {busy ? 'El cliente está pensando…' : '💬 Decírselo'}
+        </Button>
+      </div>
+    </Screen>
+  );
+}
+
+/* ─────────────────── Acta de venta ─────────────────── */
+function ActaView({ acta, caso, sim, onExit }: { acta: Acta; caso: ClientCase; sim: SimState; onExit: () => void }) {
+  const won = acta.ending === 'vendido';
+  return (
+    <Screen k="rp-acta">
+      <TopBar title="Acta de la atención" onBack={onExit} />
+
+      <motion.div className="card center stack" initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+        <div style={{ fontSize: 60 }}>{won ? '🤝' : '🚪'}</div>
+        <h1 style={{ fontSize: 22 }}>{won ? '¡VENTA CERRADA!' : 'EL CLIENTE SE FUE'}</h1>
+        <div className="hint">{caso.name} · {caso.pet}</div>
+        <div className="card card-tight" style={{ width: '100%', background: 'rgba(255,255,255,.06)' }}>
+          <div style={{ fontSize: 14, fontWeight: 800, fontStyle: 'italic' }}>“{acta.reason}”</div>
+        </div>
+        <div style={{ fontSize: 40, fontWeight: 900, color: 'var(--gold)' }}>
+          <Counter to={acta.xp} /> <span style={{ fontSize: 16 }}>XP</span>
         </div>
       </motion.div>
 
-      <AnimatePresence mode="wait">
-        <motion.h3 key={i} style={{ fontSize: 17, lineHeight: 1.35 }}
-          initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}>
-          {step.prompt}
-        </motion.h3>
-      </AnimatePresence>
-
-      <div className="stack" style={{ gap: 9 }}>
-        {opts[i].map((k) => {
-          const o = step.options[k];
-          const cls = picked === null ? 'opt' : o.ok ? 'opt ok' : k === picked ? 'opt bad' : 'opt';
-          return (
-            <motion.button key={k} className={cls} whileTap={{ scale: 0.98 }} onClick={() => choose(k)}>
-              {o.text}
-              {picked !== null && (o.ok || k === picked) && (
-                <motion.span className="why" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
-                  {o.ok ? '✅ ' : '⚠️ '}{o.why}
-                </motion.span>
-              )}
-            </motion.button>
-          );
-        })}
+      <div className="card stack" style={{ gap: 10 }}>
+        <h3 style={{ fontSize: 16 }}>Cómo cumpliste el protocolo</h3>
+        {acta.stepScores.map((s) => (
+          <div key={s.step} className="stack" style={{ gap: 4 }}>
+            <div className="row-between">
+              <span style={{ fontSize: 12.5, fontWeight: 900 }}>{s.label}</span>
+              <span className="tiny" style={{ color: s.done === s.total ? 'var(--ok)' : undefined }}>{s.done}/{s.total}</span>
+            </div>
+            <div className="bar thin"><i style={{ width: `${(s.done / s.total) * 100}%`, background: s.color }} /></div>
+          </div>
+        ))}
       </div>
 
-      {picked !== null && (
-        <Button variant="primary" onClick={next}>
-          {i + 1 >= caso.steps.length ? 'Ver resultado' : `Siguiente: ${PROTOCOL[i + 1].label} ${PROTOCOL[i + 1].icon}`}
-        </Button>
+      {acta.ticket.length > 0 && (
+        <div className="card card-tight stack" style={{ gap: 7 }}>
+          <div className="tiny">SE LLEVÓ</div>
+          <div className="row wrap" style={{ gap: 6 }}>
+            {acta.ticket.map((t) => <span key={t} className="pill" style={{ fontSize: 11 }}>🛒 {t}</span>)}
+          </div>
+        </div>
       )}
+
+      {acta.aciertos.length > 0 && (
+        <div className="card card-tight stack" style={{ gap: 6, borderLeft: '5px solid var(--ok)' }}>
+          <div className="tiny">LO QUE HICISTE BIEN</div>
+          {acta.aciertos.map((a, i) => <div key={i} style={{ fontSize: 12.5, fontWeight: 700 }}>✅ {a}</div>)}
+        </div>
+      )}
+
+      {acta.fallos.length > 0 && (
+        <div className="card card-tight stack" style={{ gap: 6, borderLeft: '5px solid var(--gold)' }}>
+          <div className="tiny">LO QUE PUEDES MEJORAR</div>
+          {acta.fallos.map((a, i) => <div key={i} style={{ fontSize: 12.5, fontWeight: 700 }}>💡 {a}</div>)}
+        </div>
+      )}
+
+      <div className="card stack" style={{ gap: 8 }}>
+        <h3 style={{ fontSize: 15 }}>La marca de este caso</h3>
+        <BrandHero brand={sim.brand} compact />
+        {sim.brand.pairs.slice(0, 3).map((p, i) => (
+          <div key={i} className="row" style={{ alignItems: 'flex-start', gap: 8 }}>
+            <span style={{ fontSize: 16 }}>{p.icon}</span>
+            <div><div style={{ fontSize: 12.5, fontWeight: 900 }}>{p.feature}</div><div className="hint">→ {p.benefit}</div></div>
+          </div>
+        ))}
+        {!sim.checks.fideliza.includes('qr') && (
+          <div className="hint" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+            📲 Recuerda el paso 05: {LOYALTY.how}
+          </div>
+        )}
+      </div>
+
+      <Button variant="primary" onClick={onExit}>Atender a otro cliente</Button>
     </Screen>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button, Screen, SuperPetLogo } from '../components/UI';
 import { sfx, unlockAudio, startMusic } from '../game/audio';
 
-const AVATARS = ['🐶', '🐱', '🦮', '🐈‍⬛', '🐕‍🦺', '🐩', '🦴', '🐾', '🐹', '🐰'];
+const AVATARS = ['🐶', '🐱', '🦮', '🐈‍⬛', '🐕‍🦺', '🐩', '🦴', '🐾', '🐹', '🐰', '🦜', '🐢'];
 
 export default function Splash({ onStart, defaults }: {
   onStart: (name: string, avatar: string, tienda: string) => void;
@@ -39,7 +39,7 @@ export default function Splash({ onStart, defaults }: {
             MARCAS EXCLUSIVAS
           </h1>
           <div className="hint" style={{ marginTop: 6 }}>
-            Aprende jugando las características, beneficios y presentaciones de nuestras marcas.
+            Aprende jugando los ingredientes, beneficios y presentaciones de nuestras 14 fichas de marca.
           </div>
         </motion.div>
 
