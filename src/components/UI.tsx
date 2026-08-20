@@ -172,55 +172,62 @@ export function Counter({ to, prefix = '' }: { to: number; prefix?: string }) {
 
 /* ---------------- Placa de logo sobre el color de la marca ---------------- */
 
+export interface PlateBrand {
+  name: string; logo: string; color: string;
+  logoInk: 'light' | 'dark'; plate?: string;
+}
+
 /**
- * Muestra el logotipo sobre una placa del color de su propia marca.
- * La placa se aclara u oscurece según la tinta del logotipo, para que
- * ninguno quede ilegible: los logos blancos van sobre placa oscura de su
- * color, y los de tinta oscura sobre una placa clara teñida con su color.
+ * Placa del logotipo. La regla la fija la tinta del logo, no la marca:
+ * un logo oscuro va sobre placa blanca y uno blanco sobre placa del color
+ * de su marca. Al revés desaparecen — pasó con DOGXTREME y con NATH.
  */
 export function LogoPlate({
-  logo, name, color, ink = 'dark', h = 30, minW,
-}: { logo: string; name: string; color: string; ink?: 'light' | 'dark'; h?: number; minW?: number }) {
-  const onDark = ink === 'light';
+  brand, h = 26, minW, onPick, selected,
+}: { brand: PlateBrand; h?: number; minW?: number; onPick?: () => void; selected?: boolean }) {
+  const onDark = brand.logoInk === 'light';
+  const style: React.CSSProperties = {
+    minWidth: minW,
+    background: onDark ? (brand.plate ?? brand.color) : undefined,
+    borderColor: onDark ? 'rgba(255,255,255,.28)' : undefined,
+  };
+  const img = <img src={brand.logo} alt={brand.name} style={{ height: h, maxWidth: minW ? minW - 20 : 96 }} />;
+  if (!onPick) return <div className="logo-plate" style={style}>{img}</div>;
   return (
-    <div
-      style={{
-        background: onDark
-          ? `linear-gradient(160deg, ${color}, ${color}D0)`
-          : `linear-gradient(160deg, #FFFFFF, ${color}26)`,
-        border: `1px solid ${onDark ? 'rgba(255,255,255,.34)' : 'rgba(0,0,0,.14)'}`,
-        borderRadius: 12, padding: '7px 10px', minWidth: minW,
-        display: 'grid', placeItems: 'center', flexShrink: 0,
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,.3)',
-      }}
+    <button
+      type="button"
+      className={`logo-plate pick ${selected ? 'sel' : ''}`}
+      style={style}
+      aria-label={brand.name}
+      aria-pressed={selected}
+      onClick={onPick}
     >
-      <img
-        src={logo}
-        alt={name}
-        style={{ height: h, maxWidth: minW ? minW - 20 : 96, objectFit: 'contain', display: 'block' }}
-      />
-    </div>
+      {img}
+    </button>
   );
 }
 
 /* ---------------- Cabecera de marca ---------------- */
 export function BrandHero({
-  brand, sub, compact,
-}: { brand: { name: string; logo: string; color: string; color2: string; tagline: string; logoInk: 'light' | 'dark' }; sub?: string; compact?: boolean }) {
+  brand, sub, compact, onClick,
+}: {
+  brand: PlateBrand & { tagline: string };
+  sub?: string; compact?: boolean; onClick?: () => void;
+}) {
+  const Tag = onClick ? motion.button : motion.div;
   return (
-    <div
+    <Tag
       className="brand-hero"
-      style={{ background: `linear-gradient(120deg, ${brand.color}, ${brand.color2})`, padding: compact ? 10 : 14 }}
+      style={{ ['--brand' as string]: brand.color, padding: compact ? 10 : 12 }}
+      whileTap={onClick ? { scale: 0.98 } : undefined}
+      onClick={onClick}
     >
-      <LogoPlate logo={brand.logo} name={brand.name} color={brand.color} ink={brand.logoInk} h={compact ? 26 : 32} minW={compact ? 96 : 108} />
-      <div className="grow" style={{ textAlign: 'left' }}>
-        <div style={{ fontWeight: 900, fontSize: compact ? 13 : 15, color: '#fff', textShadow: '0 1px 5px rgba(0,0,0,.6)' }}>
-          {brand.name}
-        </div>
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', opacity: 0.94, textShadow: '0 1px 4px rgba(0,0,0,.5)' }}>
-          {sub ?? brand.tagline}
-        </div>
+      <LogoPlate brand={brand} h={compact ? 24 : 28} minW={compact ? 96 : 106} />
+      <div className="grow">
+        <div className="name">{brand.name}</div>
+        <div className="sub">{sub ?? brand.tagline}</div>
       </div>
-    </div>
+      {onClick && <span style={{ fontSize: 18, color: 'var(--ink-faint)' }}>›</span>}
+    </Tag>
   );
 }

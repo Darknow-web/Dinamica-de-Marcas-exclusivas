@@ -34,20 +34,29 @@ clasificación que suma el puntaje individual **más** lo que aportó su equipo.
 
 ---
 
-## 🤝 El role play con IA
+## 🤝 El role play
 
-Ya no es un cuestionario de 6 pasos: es una **conversación con estado**.
+Es una **conversación con estado**, no un cuestionario.
 
-- El cliente llega con una frase y **su necesidad real está oculta** — solo aparece si se indaga bien.
-- Cada turno se puede responder **eligiendo una sugerencia o escribiendo con tus propias palabras**.
-- Hay **interés** y **confianza** que suben y bajan. Repetir algo que el cliente ya respondió lo molesta.
-- El cliente **lanza objeciones reales** ("en la veterinaria me lo dan más barato", "solo estaba mirando",
-  "mi perro no va a querer el cambio") y **se va si lo pierdes** — nunca aparece un "te equivocaste",
-  sino lo que diría una persona: *"Ya, gracias, voy a ver en otro lado."*
+- Cada paso ofrece **opciones escritas a mano, y cada opción trae la respuesta exacta que el
+  cliente le da a esa opción**. El cliente nunca contesta algo que no corresponde.
+- El cliente llega con una frase y **su necesidad real está oculta** — solo la suelta si se le
+  pregunta bien. Si preguntas la edad, te contesta la edad.
+- Hay **interés** y **confianza**. Solo la opción correcta suma; una tibia casi no mueve la aguja
+  y no completa el paso; una mala baja fuerte y el cliente lo dice con sus palabras.
+- **Insistir con lo mismo no suma nunca** y el cliente se impacienta: *"Ya le dije. ¿Me está
+  escuchando?"*
+- Cuando acepta la marca **lanza su objeción** y no se avanza hasta resolverla: "en la veterinaria
+  me lo dan más barato", "solo estaba mirando", "mi perro no va a querer el cambio".
+- **Se va si lo pierdes.** Nunca aparece un "te equivocaste", sino lo que diría una persona:
+  *"Ya, gracias, voy a ver en otro lado."*
 - A mitad de la atención saltan **incidentes de servicio**: otro cliente interrumpe, se forma cola
-  en caja, se rompe un empaque. Atenderlos bien suma confianza.
+  en caja, se rompe un empaque.
 - Al terminar se entrega un **acta de venta**: nota por cada paso del SDOMMA, qué se llevó el
   cliente, qué se hizo bien y qué mejorar.
+
+Con la key de Gemini configurada, el cliente además conversa libremente. Sin ella corre el árbol
+escrito, que es el modo por defecto.
 
 El paso 05 refleja la mecánica vigente: el cliente **escanea el QR de caja, se registra por
 WhatsApp en SuperPet Beneficios** y desbloquea desafíos que liberan cupones. Pedirle el DNI a
@@ -62,7 +71,7 @@ La app **funciona completa sin configurar nada**. Ambos servicios degradan solos
 | Servicio | Si está configurado | Si no |
 |---|---|---|
 | **Firebase** | Sala en vivo real entre celulares: conectados, equipos, pulsador | **Modo local**: el facilitador corre toda la dinámica desde su celular |
-| **Gemini** | El cliente del role play conversa y evalúa texto libre | **Modo guionado**: mismas objeciones y mismo cierre, sin internet |
+| **Gemini** | El cliente conversa libremente y evalúa texto abierto | **Diálogo escrito a mano**: mismas objeciones y mismo cierre, sin internet |
 
 El estado de ambos se ve en **Modo Facilitador**.
 
@@ -105,19 +114,47 @@ En **Modo Facilitador** se genera el QR de la URL real.
 ## 🎨 Colores corporativos
 
 Todo vive en las variables `:root` de [`src/styles/global.css`](src/styles/global.css).
+La app es **clara**, siguiendo el manual: el Azul Oscuro es el color de **texto**, no de fondo.
 
-| Rol | Color |
-|---|---|
-| Rojo SuperPet | `#E21600` |
-| Azul Oscuro (fondo) | `#060643` |
-| Arena | `#F4D0A8` |
-| Beige | `#FFECE5` |
-| SDOMMA | `#E21600` · `#FFC107` · `#00C4E8` · `#C42BB5` · `#3B82F6` |
-| Niveles | `#FFCC31` · `#FF3131` · `#8B58B3` · `#31BEF3` · `#318BCC` |
+| Rol | Color | Contraste verificado |
+|---|---|---|
+| Fondo de página | Beige `#FFECE5` | — |
+| Tarjetas | Blanco `#FFFFFF` | — |
+| Texto | Azul Oscuro `#060643` | 18.8:1 sobre blanco |
+| Texto secundario | `#4A4E78` | 7.9:1 sobre blanco |
+| Acción | Rojo SuperPet `#E21600` | blanco encima 4.8:1 |
+| Superficie de apoyo | Arena `#F4D0A8` | texto encima 13.0:1 |
+| SDOMMA | `#E21600` · `#FFC107` · `#00C4E8` · `#C42BB5` · `#3B82F6` | cada uno con su tinta validada |
+| Niveles | `#FFCC31` · `#FF3131` · `#8B58B3` · `#31BEF3` · `#318BCC` | ídem |
 
-Cada marca declara su `color` y su `logoInk` en `src/data/brands.ts`: el logotipo se muestra
-sobre una placa de su propio color, aclarada u oscurecida según la tinta del logo para que
-ninguno quede ilegible.
+**Los logotipos van sobre la placa que su tinta necesita**, no sobre el color de su marca:
+un logo oscuro (SALVAJE, NATH, WILD) sobre placa blanca, uno de tinta blanca (DOGXTREME,
+CATXTREME, CATZILLA, CORE) sobre placa del color de la marca. Al revés desaparecen. Eso lo
+define el campo `logoInk` de `src/data/brands.ts`.
+
+---
+
+## 🔍 Revisar el diseño sin adivinar
+
+Dos scripts para no trabajar a ciegas:
+
+```bash
+npm run contrast    # valida TODA la paleta contra WCAG AA y falla si algo no llega
+npm run shots       # captura las 25 pantallas a 390 px en design/
+```
+
+`npm run contrast` mide los tokens de `global.css`, los cinco niveles de `tiers.ts` y **los 14
+logotipos contra la placa en la que realmente se dibujan**. Si algún par baja de 4.5:1 (3:1 para
+texto grande y gráficos) imprime `FALLA` y sale con error. Correrlo antes de publicar.
+
+`npm run shots` necesita el build servido:
+
+```bash
+npm run build && npm run preview   # en otra terminal
+npm run shots
+```
+
+Además de las capturas, avisa si hay errores de consola o imágenes rotas.
 
 ---
 
@@ -132,6 +169,7 @@ ninguno quede ilegible.
 | `src/data/catalog.ts` | Catálogo de venta cruzada y el programa SuperPet Beneficios |
 | `src/data/clients.ts` | Los 10 casos de cliente con objeciones, trampas e incidentes |
 | `src/data/quiz.ts` | Generador de preguntas de los 3 niveles |
+| `src/data/dialogue.ts` | Las opciones de cada paso del role play con la respuesta del cliente a cada una |
 
 Los logotipos, fotos de producto y colores se extrajeron del material oficial y viven en
 `public/brands/` y `public/products/`. Si dejas los archivos oficiales del logo SuperPet en

@@ -99,7 +99,7 @@ export default function Study({ onExit }: { onExit: () => void }) {
                 </span>
                 <div className="hint">{info.desc}</div>
                 <div className="row wrap" style={{ gap: 7 }}>
-                  {list.map((b) => <LogoPlate key={b.id} logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={22} minW={94} />)}
+                  {list.map((b) => <LogoPlate key={b.id} brand={b}  h={22} minW={94} />)}
                   {!list.length && <span className="tiny">Sin marcas en este nivel para {SPECIES_LABEL[sp].toLowerCase()}.</span>}
                 </div>
               </motion.div>
@@ -125,7 +125,7 @@ export default function Study({ onExit }: { onExit: () => void }) {
                 </div>
                 {ours.length > 0 ? (
                   <div className="row wrap" style={{ gap: 7 }}>
-                    {ours.map((b) => <LogoPlate key={b.id} logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={20} minW={88} />)}
+                    {ours.map((b) => <LogoPlate key={b.id} brand={b}  h={20} minW={88} />)}
                   </div>
                 ) : (
                   <div className="tiny">No tenemos marca exclusiva en esta casilla.</div>

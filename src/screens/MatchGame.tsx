@@ -53,24 +53,21 @@ function BrandPicker({ onExit, onPick, mastered }: { onExit: () => void; onPick:
           const done = mastered.includes(b.id);
           return (
             <motion.button key={b.id} className="brand-hero"
-              initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
-              whileTap={{ scale: 0.97 }}
-              style={{ background: `linear-gradient(120deg, ${b.color}, ${b.color2})` }}
+              initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}
+              whileTap={{ scale: 0.98 }}
+              style={{ ['--brand' as string]: b.color }}
               onClick={() => { sfx.whoosh(); onPick(b); }}>
-              <LogoPlate logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={30} minW={104} />
-              <div className="grow" style={{ textAlign: 'left' }}>
-                <div style={{ fontWeight: 900, fontSize: 14.5, color: '#fff', textShadow: '0 1px 5px rgba(0,0,0,.6)' }}>{b.name}</div>
-                <div className="row" style={{ gap: 5, marginTop: 3 }}>
-                  <span style={{
-                    fontSize: 9.5, fontWeight: 900, padding: '2px 7px', borderRadius: 999,
-                    background: t.color, color: t.ink, letterSpacing: .3,
-                  }}>{t.label.toUpperCase()}</span>
-                  <span style={{ fontSize: 10.5, fontWeight: 800, color: '#fff', opacity: .92 }}>
-                    {b.presentations.join(' · ')}
+              <LogoPlate brand={b} h={26} minW={102} />
+              <div className="grow">
+                <div className="name">{b.name}</div>
+                <div className="row wrap" style={{ gap: 5, marginTop: 4 }}>
+                  <span className="pill pill-solid" style={{ fontSize: 9.5, padding: '2px 8px', background: t.color, color: t.ink }}>
+                    {t.label.toUpperCase()}
                   </span>
+                  <span className="sub">{b.presentations.join(' · ')}</span>
                 </div>
               </div>
-              <div style={{ fontSize: 22 }}>{done ? '✅' : '▶'}</div>
+              <div style={{ fontSize: 20, color: done ? 'var(--ok)' : 'var(--ink-faint)' }}>{done ? '✓' : '›'}</div>
             </motion.button>
           );
         })}

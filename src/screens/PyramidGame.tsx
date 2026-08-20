@@ -17,35 +17,72 @@ export default function PyramidGame({
   return <Board species={species} onExit={() => setSpecies(null)} onFinish={onFinish} />;
 }
 
+/** La pirámide, de la cima a la base. Cada escalón es un trapecio. */
+function Pyramid({
+  children, onDrop, active,
+}: {
+  children: (t: Tier) => React.ReactNode;
+  onDrop?: (t: Tier) => void;
+  active?: boolean;
+}) {
+  const top = [...TIER_ORDER].reverse();
+  return (
+    <div className="pyramid">
+      <div className="pyr-apex" />
+      {top.map((t, i) => {
+        const info = TIERS[t];
+        // la cima es la más angosta; cada escalón hacia abajo gana ancho
+        const width = 46 + i * 13.5;
+        return (
+          <motion.button
+            key={t}
+            type="button"
+            className={`pyr-step ${active ? 'hot' : ''}`}
+            style={{ width: `${width}%`, background: info.color, color: info.ink }}
+            whileTap={onDrop ? { scale: 0.985 } : undefined}
+            onClick={() => onDrop?.(t)}
+            aria-label={`Nivel ${info.label}`}
+          >
+            <span className="pyr-name">{info.label}</span>
+            {children(t)}
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
 function SpeciesPicker({ onExit, onPick }: { onExit: () => void; onPick: (s: Species) => void }) {
   return (
     <Screen k="pyr-pick">
       <TopBar title="Arma la Pirámide" sub="Elige con qué portafolio jugar" onBack={onExit} />
-      <div className="card card-tight hint">
-        Ubica cada marca en su nivel, desde la base (Mainstream) hasta la cima (Holístico).
+
+      <div className="card stack" style={{ gap: 12 }}>
+        <Pyramid>{() => null}</Pyramid>
+        <div className="stack" style={{ gap: 9 }}>
+          {[...TIER_ORDER].reverse().map((t) => (
+            <div key={t} className="pyr-legend">
+              <span className="pyr-swatch" style={{ background: TIERS[t].color }} />
+              <div className="grow">
+                <div style={{ fontSize: 12.5, fontWeight: 900 }}>{TIERS[t].label}</div>
+                <div className="hint">{TIERS[t].desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
+
       <div className="stack">
         {(['perro', 'gato'] as Species[]).map((s) => (
           <motion.button key={s} className="card row" whileTap={{ scale: 0.97 }} style={{ gap: 14, textAlign: 'left' }}
             onClick={() => { sfx.whoosh(); onPick(s); }}>
-            <div style={{ fontSize: 44 }}>{SPECIES_EMOJI[s]}</div>
+            <div style={{ fontSize: 40 }}>{SPECIES_EMOJI[s]}</div>
             <div className="grow">
               <h3 style={{ fontSize: 19 }}>Portafolio {SPECIES_LABEL[s]}</h3>
               <div className="hint">{BRANDS.filter((b) => b.species === s).length} marcas por ubicar</div>
             </div>
-            <div style={{ fontSize: 22, opacity: .5 }}>›</div>
+            <div style={{ fontSize: 20, color: 'var(--ink-faint)' }}>›</div>
           </motion.button>
-        ))}
-      </div>
-      <div className="card stack" style={{ gap: 9 }}>
-        <h3 style={{ fontSize: 15 }}>Los 5 niveles</h3>
-        {[...TIER_ORDER].reverse().map((t) => (
-          <div key={t} className="row" style={{ alignItems: 'flex-start', gap: 9 }}>
-            <span className="pyr-label" style={{ background: TIERS[t].color, color: TIERS[t].ink, minWidth: 104, textAlign: 'center' }}>
-              {TIERS[t].label}
-            </span>
-            <div className="hint grow">{TIERS[t].desc}</div>
-          </div>
         ))}
       </div>
     </Screen>
@@ -74,7 +111,7 @@ function Board({ species, onExit, onFinish }: { species: Species; onExit: () => 
       setBank(nb);
       setSel(null);
       sfx.correct();
-      burst(0.5, 0.55);
+      burst(0.5, 0.5);
       show(`${brand.name} → ${TIERS[tier].label} ✅`, 'ok');
       if (nb.length === 0) {
         const xp = Math.max(250, 900 + (mistakes === 0 ? 400 : 0) - mistakes * 45);
@@ -92,26 +129,36 @@ function Board({ species, onExit, onFinish }: { species: Species; onExit: () => 
     return (
       <Screen k="pyr-res">
         <TopBar title="Pirámide completa" onBack={onExit} />
-        <motion.div className="card center stack" initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-          <div style={{ fontSize: 62 }}>{mistakes === 0 ? '🏆' : '🔺'}</div>
-          <h1 style={{ fontSize: 24 }}>{mistakes === 0 ? '¡PIRÁMIDE PERFECTA!' : '¡PIRÁMIDE ARMADA!'}</h1>
+        <motion.div className="card center stack" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+          <div style={{ fontSize: 58 }}>{mistakes === 0 ? '🏆' : '🔺'}</div>
+          <h1 style={{ fontSize: 23 }}>{mistakes === 0 ? '¡PIRÁMIDE PERFECTA!' : '¡PIRÁMIDE ARMADA!'}</h1>
           <div className="hint">Portafolio {SPECIES_LABEL[species]}</div>
-          <div style={{ fontSize: 42, fontWeight: 900, color: 'var(--gold)' }}>
-            <Counter to={score} /> <span style={{ fontSize: 17 }}>XP</span>
+          <div style={{ fontSize: 40, fontWeight: 900, color: 'var(--red)', fontFamily: 'Baloo 2' }}>
+            <Counter to={score} /> <span style={{ fontSize: 16 }}>XP</span>
           </div>
           <span className="pill">❌ {mistakes} errores</span>
         </motion.div>
-        <div className="card stack" style={{ gap: 10 }}>
-          <h3 style={{ fontSize: 15 }}>Cómo queda el portafolio</h3>
+
+        <div className="card stack" style={{ gap: 12 }}>
+          <h3 style={{ fontSize: 15 }}>Así queda el portafolio {SPECIES_LABEL[species].toLowerCase()}</h3>
+          <Pyramid>
+            {(t) => (
+              <>
+                {all.filter((b) => b.tier === t).map((b) => (
+                  <LogoPlate key={b.id} brand={b} h={18} minW={78} />
+                ))}
+              </>
+            )}
+          </Pyramid>
           {[...TIER_ORDER].reverse().map((t) => (
-            <div key={t} className="stack" style={{ gap: 5 }}>
-              <span className="pyr-label" style={{ background: TIERS[t].color, color: TIERS[t].ink, alignSelf: 'flex-start' }}>
-                {TIERS[t].label}
-              </span>
-              <div style={{ fontSize: 12.5, fontWeight: 900 }}>
-                {all.filter((b) => b.tier === t).map((b) => b.name).join(' · ') || '—'}
+            <div key={t} className="pyr-legend">
+              <span className="pyr-swatch" style={{ background: TIERS[t].color }} />
+              <div className="grow">
+                <div style={{ fontSize: 12.5, fontWeight: 900 }}>
+                  {TIERS[t].label} — {all.filter((b) => b.tier === t).map((b) => b.name).join(' · ') || '—'}
+                </div>
+                <div className="hint">{TIERS[t].desc}</div>
               </div>
-              <div className="hint">{TIERS[t].desc}</div>
             </div>
           ))}
         </div>
@@ -125,54 +172,43 @@ function Board({ species, onExit, onFinish }: { species: Species; onExit: () => 
       <TopBar title={`Pirámide ${SPECIES_LABEL[species]}`} sub={`${all.length - bank.length}/${all.length} ubicadas`} onBack={onExit}
         right={<div className="pill">❌ {mistakes}</div>} />
       <Bar value={all.length - bank.length} max={all.length} thin />
-      <div className="hint center">Toca una marca y luego el <b>nivel</b> al que pertenece.</div>
 
-      <div className="card card-tight">
-        <div className="pyr">
-          {TIER_ORDER.map((t, i) => {
-            const info = TIERS[t];
-            return (
-              <motion.button
-                key={t}
-                className={`pyr-row pyr-slab ${sel ? 'hot' : ''}`}
-                style={{ width: `${100 - i * 9}%`, background: info.color, marginTop: 9 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => drop(t)}
-              >
-                <span className="pyr-label" style={{ background: 'rgba(0,0,0,.22)', color: info.ink }}>
-                  {info.emoji} {info.label}
-                </span>
-                {placed[t].map((id) => {
-                  const b = all.find((x) => x.id === id)!;
-                  return (
-                    <motion.div key={id} initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }}
-                      transition={{ type: 'spring', stiffness: 320, damping: 16 }}>
-                      <LogoPlate logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={24} minW={92} />
-                    </motion.div>
-                  );
-                })}
-              </motion.button>
-            );
-          })}
-        </div>
+      <div className="card">
+        <Pyramid onDrop={drop} active={Boolean(sel)}>
+          {(t) => (
+            <>
+              {placed[t].map((id) => {
+                const b = all.find((x) => x.id === id)!;
+                return (
+                  <motion.div key={id} initial={{ scale: 0, rotate: -14 }} animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 16 }}>
+                    <LogoPlate brand={b} h={17} minW={74} />
+                  </motion.div>
+                );
+              })}
+            </>
+          )}
+        </Pyramid>
       </div>
 
-      <div className="card card-tight stack" style={{ gap: 8 }}>
-        <div className="tiny">MARCAS POR UBICAR</div>
+      <div className="card stack" style={{ gap: 10 }}>
+        <div className="tiny">
+          {sel
+            ? `AHORA TOCA EL NIVEL DONDE VA ${all.find((b) => b.id === sel)!.name}`
+            : 'TOCA UNA MARCA PARA EMPEZAR'}
+        </div>
         <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
           {bank.map((id) => {
             const b = all.find((x) => x.id === id)!;
             return (
-              <motion.button key={id} layout whileTap={{ scale: 0.93 }}
-                initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                style={{ borderRadius: 13, outline: sel === id ? '4px solid var(--gold)' : 'none', padding: 0, background: 'none' }}
-                onClick={() => { setSel(sel === id ? null : id); sfx.select(); haptic(8); }}>
-                <LogoPlate logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={26} minW={100} />
-              </motion.button>
+              <motion.div key={id} layout initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+                <LogoPlate brand={b} h={24} minW={100}
+                  selected={sel === id}
+                  onPick={() => { setSel(sel === id ? null : id); sfx.select(); haptic(8); }} />
+              </motion.div>
             );
           })}
         </div>
-        {sel && <div className="tiny center">Ahora toca el nivel donde va <b>{all.find((b) => b.id === sel)!.name}</b></div>}
       </div>
 
       {toast}

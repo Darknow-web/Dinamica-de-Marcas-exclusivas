@@ -201,7 +201,7 @@ export default function Lobby({ profile, onExit, onStart }: {
               <div className="row wrap" style={{ gap: 7 }}>
                 {myTeam.cards.map((id) => {
                   const b = brandById(id);
-                  return <LogoPlate key={id} logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={22} minW={92} />;
+                  return <LogoPlate key={id} brand={b}  h={22} minW={92} />;
                 })}
               </div>
               <div className="hint">
@@ -250,7 +250,7 @@ export default function Lobby({ profile, onExit, onStart }: {
             <div className="row wrap" style={{ gap: 6 }}>
               {t.cards.map((id) => {
                 const b = brandById(id);
-                return <LogoPlate key={id} logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={20} minW={84} />;
+                return <LogoPlate key={id} brand={b}  h={20} minW={84} />;
               })}
             </div>
           </motion.div>

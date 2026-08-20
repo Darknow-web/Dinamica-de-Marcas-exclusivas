@@ -26,8 +26,13 @@ export interface Brand {
   /** Color claro de apoyo (degradados) */
   color2: string;
   logo: string;
-  /** Tinta del logotipo: define si la placa va clara u oscura para que se lea */
+  /**
+   * Tinta del logotipo. 'dark' = logo oscuro, va sobre placa blanca.
+   * 'light' = logo blanco, necesita placa oscura o desaparece.
+   */
   logoInk: 'light' | 'dark';
+  /** Color de la placa cuando el logotipo es de tinta blanca */
+  plate?: string;
   product: string;
   presentations: string[];
   pairs: Pair[];
@@ -160,7 +165,7 @@ export const BRANDS: Brand[] = [
     tier: 'natural', slots: ['natural-basico'],
     tagline: 'El poder de una dieta natural, sana y equilibrada',
     color: '#C25E64', color2: '#E8A6A8',
-    logo: './brands/catzilla.png', logoInk: 'light', product: './products/zilla-gato.jpg',
+    logo: './brands/catzilla.png', logoInk: 'light', plate: '#96393F', product: './products/zilla-gato.jpg',
     presentations: ['2 kg', '6 kg'],
     pairs: [
       P('Primer ingrediente proteína fresca', 'Palatabilidad', '🍗'),

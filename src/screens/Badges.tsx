@@ -67,7 +67,7 @@ export default function Badges({ profile, onExit }: { profile: Profile; onExit: 
             <div className="row wrap" style={{ gap: 7 }}>
               {BRANDS.filter((b) => b.species === sp).map((b) => (
                 <div key={b.id} className={profile.brandsMastered.includes(b.id) ? '' : 'locked'}>
-                  <LogoPlate logo={b.logo} name={b.name} color={b.color} ink={b.logoInk} h={20} minW={88} />
+                  <LogoPlate brand={b}  h={20} minW={88} />
                 </div>
               ))}
             </div>
