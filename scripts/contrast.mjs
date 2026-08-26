@@ -54,16 +54,6 @@ for (const t of tierRows) {
 }
 if (tierRows.length !== 5) checks.push(['tiers.ts: se esperaban 5 niveles', '', '', 4.5]);
 
-// Pasos SDOMMA
-const steps = [
-  ['S Sorprende', T['sd-s'], T['sd-s-ink']],
-  ['D Disfruta',  T['sd-d'], T['sd-d-ink']],
-  ['O Ofrece',    T['sd-o'], T['sd-o-ink']],
-  ['M Mantén',    T['sd-m'], T['sd-m-ink']],
-  ['A Agradece',  T['sd-a'], T['sd-a-ink']],
-];
-for (const [name, bg, ink] of steps) checks.push([`Paso ${name}: tinta sobre su color`, ink, bg, 4.5]);
-
 // Cada logotipo contra la placa en la que se dibuja de verdad
 for (const b of brands) {
   const plate = b.ink === 'light' ? (b.plate ?? b.color) : '#FFFFFF';
@@ -71,6 +61,13 @@ for (const b of brands) {
   checks.push([`Logo ${b.id} sobre su placa`, ink, plate, 3]);
 }
 if (brands.length !== 14) checks.push([`brands.ts: se leyeron ${brands.length} fichas, se esperaban 14`, '', '', 4.5]);
+
+// Colores de equipo: siempre llevan tinta blanca encima (escudo, banners, podio)
+const TEAMS = readFileSync(new URL('../src/game/teams.ts', import.meta.url), 'utf8');
+const teamColors = [...TEAMS.matchAll(/color: '(#[0-9A-Fa-f]{6})', label: '([^']+)'/g)]
+  .map(([, color, label]) => ({ color, label }));
+for (const t of teamColors) checks.push([`Equipo ${t.label}: blanco sobre su color`, '#FFFFFF', t.color, 4.5]);
+if (teamColors.length < 6) checks.push([`teams.ts: solo ${teamColors.length} colores de equipo`, '', '', 4.5]);
 
 let failed = 0;
 const pad = (s, n) => s.padEnd(n);

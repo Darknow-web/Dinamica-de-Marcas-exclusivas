@@ -1,82 +1,54 @@
-import { BRANDS } from '../data/brands';
-import { TIER_ORDER } from '../data/tiers';
-import type { Team } from '../net/types';
-import { shuffle } from './utils';
+import type { Emblem, RoomState, Team } from '../net/types';
 
-export const TEAM_STYLES = [
-  { color: '#E21600', emoji: '🔴', fallback: 'Equipo Rojo' },
-  { color: '#00C4E8', emoji: '🔵', fallback: 'Equipo Cyan' },
-  { color: '#FFC107', emoji: '🟡', fallback: 'Equipo Amarillo' },
-  { color: '#C42BB5', emoji: '🟣', fallback: 'Equipo Magenta' },
-  { color: '#2ED47A', emoji: '🟢', fallback: 'Equipo Verde' },
-  { color: '#3B82F6', emoji: '🔷', fallback: 'Equipo Azul' },
+/** Colores de equipo, todos validados con tinta blanca encima (npm run contrast) */
+export const TEAM_COLORS = [
+  { id: 'rojo',    color: '#C4241A', label: 'Rojo' },
+  { id: 'azul',    color: '#1F6FAB', label: 'Azul' },
+  { id: 'morado',  color: '#7A46A2', label: 'Morado' },
+  { id: 'verde',   color: '#0C7539', label: 'Verde' },
+  { id: 'naranja', color: '#A8461A', label: 'Naranja' },
+  { id: 'magenta', color: '#A32390', label: 'Magenta' },
 ];
 
+export const EMBLEM_SHAPES: Emblem['shape'][] = ['shield', 'circle', 'diamond', 'star'];
+
+/** Símbolos para el escudo: mascotas y naturaleza */
+export const EMBLEM_ICONS = [
+  '🐶', '🐱', '🐺', '🦁', '🐯', '🦊',
+  '🐻', '🐼', '🦅', '🐢', '🐬', '🦈',
+  '🌟', '🔥', '⚡', '🌿', '🦴', '🐾',
+];
+
+export const defaultTeam = (i: number): Team => {
+  const c = TEAM_COLORS[i % TEAM_COLORS.length];
+  return {
+    id: `t${i + 1}`,
+    name: `Equipo ${c.label}`,
+    emblem: { shape: EMBLEM_SHAPES[i % EMBLEM_SHAPES.length], color: c.color, icon: EMBLEM_ICONS[i % EMBLEM_ICONS.length] },
+    leaders: {},
+    votes: {},
+    scores: {},
+    match: null,
+    pyramid: null,
+    quiz: null,
+  };
+};
+
+export const makeTeams = (n: number): Record<string, Team> =>
+  Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i + 1}`, defaultTeam(i)]));
+
+export const teamMembers = (players: Record<string, { teamId: string | null; online: boolean }>, teamId: string) =>
+  Object.values(players).filter((p) => p.teamId === teamId);
+
 /**
- * Reparte las 14 fichas entre N equipos de forma equitativa.
- * Se ordena alternando especie y nivel antes del reparto redondo, para que
- * ningún equipo se quede solo con las fáciles ni solo con un portafolio.
+ * Los equipos que de verdad juegan. Si Carlos abre la sala con 5 grupos y solo
+ * se llenan 3, los vacíos no ocupan turno ni aparecen en el podio con 0 puntos.
  */
-export function dealCards(nTeams: number): string[][] {
-  const perro = TIER_ORDER.flatMap((t) => shuffle(BRANDS.filter((b) => b.tier === t && b.species === 'perro').map((b) => b.id)));
-  const gato = TIER_ORDER.flatMap((t) => shuffle(BRANDS.filter((b) => b.tier === t && b.species === 'gato').map((b) => b.id)));
+export const playingTeams = (state: RoomState): Team[] => {
+  const all = Object.values(state.teams);
+  const conGente = all.filter((t) => Object.values(state.players).some((p) => p.teamId === t.id));
+  return conGente.length ? conGente : all;
+};
 
-  // intercala perro/gato para que el reparto redondo quede balanceado
-  const ordered: string[] = [];
-  for (let i = 0; i < Math.max(perro.length, gato.length); i++) {
-    if (perro[i]) ordered.push(perro[i]);
-    if (gato[i]) ordered.push(gato[i]);
-  }
-
-  const out: string[][] = Array.from({ length: nTeams }, () => []);
-  ordered.forEach((id, i) => {
-    // serpiente: 0,1,2,2,1,0,... para que el reparto sea parejo
-    const cycle = Math.floor(i / nTeams);
-    const pos = i % nTeams;
-    const idx = cycle % 2 === 0 ? pos : nTeams - 1 - pos;
-    out[idx].push(id);
-  });
-  return out;
-}
-
-/** Reparte a los jugadores en equipos balanceados */
-export function dealPlayers(uids: string[], nTeams: number): string[][] {
-  const mixed = shuffle(uids);
-  const out: string[][] = Array.from({ length: nTeams }, () => []);
-  mixed.forEach((uid, i) => out[i % nTeams].push(uid));
-  return out;
-}
-
-export function makeTeams(nTeams: number): Record<string, Team> {
-  const cards = dealCards(nTeams);
-  const teams: Record<string, Team> = {};
-  for (let i = 0; i < nTeams; i++) {
-    const st = TEAM_STYLES[i % TEAM_STYLES.length];
-    const id = `t${i + 1}`;
-    teams[id] = {
-      id, name: st.fallback, color: st.color, emoji: st.emoji,
-      cards: cards[i], expoScore: 0, speedScore: 0,
-      proposals: {}, votes: {}, nameLocked: false,
-    };
-  }
-  return teams;
-}
-
-/** Gana la propuesta más votada; empate → la primera propuesta */
-export function winningName(team: Team): string | null {
-  const entries = Object.entries(team.proposals);
-  if (!entries.length) return null;
-  const tally = new Map<string, number>();
-  entries.forEach(([uid]) => tally.set(uid, 0));
-  Object.values(team.votes).forEach((target) => {
-    if (tally.has(target)) tally.set(target, (tally.get(target) ?? 0) + 1);
-  });
-  let bestUid = entries[0][0];
-  let bestVotes = tally.get(bestUid) ?? 0;
-  for (const [uid, votes] of tally) {
-    if (votes > bestVotes) { bestUid = uid; bestVotes = votes; }
-  }
-  return team.proposals[bestUid] ?? null;
-}
-
-export const teamTotal = (t: Team) => (t.expoScore ?? 0) + (t.speedScore ?? 0);
+export const teamTotal = (t: Team) =>
+  (t.scores?.r1 ?? 0) + (t.scores?.r2 ?? 0) + (t.scores?.r3 ?? 0);

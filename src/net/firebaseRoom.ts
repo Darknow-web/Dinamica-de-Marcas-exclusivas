@@ -1,68 +1,72 @@
 import { initializeApp } from 'firebase/app';
 import {
-  getDatabase, ref, set, get, update, onValue, onDisconnect, serverTimestamp, runTransaction,
+  getDatabase, ref, set, get, update, onValue, onDisconnect, runTransaction,
 } from 'firebase/database';
 import { firebaseConfig } from '../config/firebase';
-import type { Phase, Player, RoomAPI, RoomState, SpeedState, Team } from './types';
+import { makeTeams } from '../game/teams';
+import type { Phase, PlayerSeed, RoomAPI, RoomState, Team } from './types';
 import { newCode } from './localRoom';
 
-/** Inicialización perezosa: nada se ejecuta si la config está vacía. */
+/** Firebase se inicializa la primera vez que se usa, no al importar. */
 let _db: ReturnType<typeof getDatabase> | null = null;
 const database = () => {
   if (!_db) _db = getDatabase(initializeApp(firebaseConfig));
   return _db;
 };
 const at = (path: string) => ref(database(), path);
-
 const roomRef = (code: string) => at(`rooms/${code}`);
 
-const asPlayer = (p: Omit<Player, 'teamId' | 'online' | 'lastSeen' | 'xp'>): Player => ({
-  ...p, teamId: null, online: true, lastSeen: Date.now(), xp: 0,
-});
-
-/** Normaliza lo que devuelve Firebase (los objetos vacíos llegan como undefined) */
+/** Firebase omite los objetos y arreglos vacíos: hay que reponerlos */
 const hydrate = (code: string, v: any): RoomState | null => {
   if (!v) return null;
+  const teams: Record<string, Team> = Object.fromEntries(
+    Object.entries<any>(v.teams ?? {}).map(([id, t]) => [id, {
+      id,
+      name: t.name ?? id,
+      emblem: t.emblem,
+      leaders: t.leaders ?? {},
+      votes: t.votes ?? {},
+      scores: t.scores ?? {},
+      match: t.match ? { ...t.match, solved: t.match.solved ?? [] } : null,
+      pyramid: t.pyramid ? { ...t.pyramid, placed: t.pyramid.placed ?? {} } : null,
+      quiz: t.quiz ? { ...t.quiz, questions: t.quiz.questions ?? [], answers: t.quiz.answers ?? {} } : null,
+    }]),
+  );
   return {
     code,
     hostUid: v.hostUid ?? '',
     phase: (v.phase ?? 'lobby') as Phase,
+    nGroups: v.nGroups ?? Object.keys(teams).length,
+    order: v.order ?? Object.keys(teams),
+    turn: v.turn ?? 0,
     players: v.players ?? {},
-    teams: Object.fromEntries(
-      Object.entries<any>(v.teams ?? {}).map(([id, t]) => [
-        id,
-        { ...t, cards: t.cards ?? [], proposals: t.proposals ?? {}, votes: t.votes ?? {}, expoScore: t.expoScore ?? 0, speedScore: t.speedScore ?? 0 } as Team,
-      ])
-    ),
-    speed: v.speed ? { ...v.speed, reps: v.speed.reps ?? {}, answers: v.speed.answers ?? {} } : null,
+    teams,
     createdAt: v.createdAt ?? Date.now(),
   };
 };
 
-/** Marca al jugador conectado y programa su desconexión automática */
-const attachPresence = (code: string, uid: string) => {
+/** Marca al jugador en línea y programa su desconexión automática */
+const presence = (code: string, uid: string) => {
   const online = at(`rooms/${code}/players/${uid}/online`);
-  const seen = at(`rooms/${code}/players/${uid}/lastSeen`);
   void set(online, true);
-  void set(seen, serverTimestamp());
   void onDisconnect(online).set(false);
 };
 
 export const firebaseRoom: RoomAPI = {
   live: true,
 
-  async create(host) {
-    // reintenta si el código ya existe
+  async create(host: PlayerSeed, nGroups: number) {
     for (let i = 0; i < 6; i++) {
       const code = newCode();
-      const snap = await get(roomRef(code));
-      if (snap.exists()) continue;
+      if ((await get(roomRef(code))).exists()) continue;
+      const teams = makeTeams(nGroups);
       await set(roomRef(code), {
-        hostUid: host.uid, phase: 'lobby',
-        players: { [host.uid]: asPlayer(host) },
-        teams: {}, speed: null, createdAt: Date.now(),
+        hostUid: host.uid, phase: 'lobby', nGroups,
+        order: Object.keys(teams), turn: 0,
+        players: { [host.uid]: { ...host, teamId: null, online: true, lastSeen: Date.now() } },
+        teams, createdAt: Date.now(),
       });
-      attachPresence(code, host.uid);
+      presence(code, host.uid);
       return code;
     }
     throw new Error('No se pudo crear la sala');
@@ -72,8 +76,10 @@ export const firebaseRoom: RoomAPI = {
     const snap = await get(roomRef(code));
     if (!snap.exists()) return false;
     const prev = snap.val()?.players?.[me.uid];
-    await update(at(`rooms/${code}/players/${me.uid}`), { ...asPlayer(me), teamId: prev?.teamId ?? null, xp: prev?.xp ?? 0 });
-    attachPresence(code, me.uid);
+    await update(at(`rooms/${code}/players/${me.uid}`), {
+      ...me, teamId: prev?.teamId ?? null, online: true, lastSeen: Date.now(),
+    });
+    presence(code, me.uid);
     return true;
   },
 
@@ -81,27 +87,8 @@ export const firebaseRoom: RoomAPI = {
     return onValue(roomRef(code), (snap) => cb(hydrate(code, snap.val())));
   },
 
-  async update(code, patch) { await update(roomRef(code), patch as object); },
-  async setTeams(code, teams) { await set(at(`rooms/${code}/teams`), teams); },
-  async setPlayerTeam(code, uid, teamId) { await set(at(`rooms/${code}/players/${uid}/teamId`), teamId); },
-  async proposeName(code, teamId, uid, name) { await set(at(`rooms/${code}/teams/${teamId}/proposals/${uid}`), name); },
-  async voteName(code, teamId, voterUid, targetUid) { await set(at(`rooms/${code}/teams/${teamId}/votes/${voterUid}`), targetUid); },
-  async lockName(code, teamId, name) { await update(at(`rooms/${code}/teams/${teamId}`), { name, nameLocked: true }); },
-  async setPhase(code, phase) { await set(at(`rooms/${code}/phase`), phase); },
-
-  async addScore(code, teamId, field, delta) {
-    await runTransaction(at(`rooms/${code}/teams/${teamId}/${field}`), (cur) => (cur ?? 0) + delta);
-  },
-
-  async openSpeed(code, state: SpeedState) { await set(at(`rooms/${code}/speed`), state); },
-
-  async answerSpeed(code, uid, option) {
-    // transacción: solo se acepta la primera respuesta de cada representante
-    await runTransaction(at(`rooms/${code}/speed/answers/${uid}`), (cur) =>
-      cur ? cur : { option, at: Date.now() }
-    );
-  },
-
-  async closeSpeed(code) { await set(at(`rooms/${code}/speed/closed`), true); },
+  async set(code, path, value) { await set(at(`rooms/${code}/${path}`), value ?? null); },
+  async merge(code, path, patch) { await update(at(`rooms/${code}/${path}`), patch); },
+  async transact(code, path, fn) { await runTransaction(at(`rooms/${code}/${path}`), (cur) => fn(cur)); },
   async leave(code, uid) { await set(at(`rooms/${code}/players/${uid}/online`), false); },
 };
