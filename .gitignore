@@ -7,3 +7,7 @@ dist
 # capturas de revisión visual (se regeneran con: npm run shots)
 design/
 tsconfig.tsbuildinfo
+
+# configuración de Firebase con claves: nunca al repo (es público)
+firebase-applet-config.json
+test-firebase.*

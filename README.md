@@ -57,10 +57,15 @@ dispositivo: todos ven el mismo número.
 La dinámica es en línea entre celulares, así que **necesita su base de datos**. Sin configurarla,
 la app lo dice claramente en vez de funcionar a medias.
 
-1. Crea un proyecto en [console.firebase.google.com](https://console.firebase.google.com).
-2. Menú **Realtime Database** → Crear base de datos → **modo de prueba**.
-3. **Configuración del proyecto → Tus apps → Web (`</>`)** → registra la app.
-4. Pega los valores en [`src/config/firebase.ts`](src/config/firebase.ts). Ahí está el paso a paso.
+La sala en vivo usa **Cloud Firestore**.
+
+1. En [console.firebase.google.com](https://console.firebase.google.com), abre el proyecto y crea la base **Firestore**.
+2. **Configuración del proyecto → Tus apps → Web (`</>`)** → copia los valores de la app.
+3. Ponlos como variables de entorno `VITE_FIREBASE_*` (lista en [`src/config/firebase.ts`](src/config/firebase.ts)):
+   en local dentro de `.env.local`, y en Cloudflare en la configuración de compilación.
+   **Nunca** en el repositorio: es público.
+4. Las reglas de Firestore están en [`firestore.rules`](firestore.rules). Hoy están abiertas
+   (cualquiera puede leer y escribir): hay que cerrarlas antes de usarla en serio.
 
 El SDK de Firebase se descarga **solo cuando se usa**, así que el arranque pesa ~125 kB
 comprimidos.
@@ -83,7 +88,16 @@ npm run preview  # revisa el build
 ```
 
 Es una app **Vite + React + TypeScript** con `base: './'`, así que `dist/` funciona en cualquier
-hosting estático (AI Studio, GitHub Pages, Vercel, Netlify).
+hosting estático (Cloudflare, GitHub Pages, Vercel, Netlify).
+
+### Publicar en Cloudflare
+
+`wrangler.jsonc` publica `dist/` como sitio estático en Cloudflare Workers:
+
+```bash
+npm run build
+npx wrangler deploy
+```
 
 ### Repartir el acceso
 

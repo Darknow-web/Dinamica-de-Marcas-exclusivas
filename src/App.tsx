@@ -53,9 +53,14 @@ export default function App() {
               defaults={yo}
               error={error}
               onCreate={async (name, avatar, nGroups) => {
-                save(name, avatar);
-                setError(null);
-                setCode(await create(name, avatar, nGroups));
+                try {
+                  save(name, avatar);
+                  setError(null);
+                  setCode(await create(name, avatar, nGroups));
+                } catch (e: any) {
+                  setError('Error al crear sala. Intenta de nuevo.');
+                  console.error(e);
+                }
               }}
               onJoin={async (c, name, avatar) => {
                 save(name, avatar);

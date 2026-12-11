@@ -1,31 +1,35 @@
 /**
  * ─────────────────────────────────────────────────────────────
- *  CONFIGURACIÓN DE FIREBASE  (sala en vivo)
+ *  CONFIGURACIÓN DE FIREBASE  (sala en vivo, Firestore)
  * ─────────────────────────────────────────────────────────────
- *  La app funciona SIN esto: si dejas los campos vacíos corre en
- *  "modo local" y el facilitador reparte los equipos desde su
- *  celular. Todo lo demás es idéntico.
+ *  La sala en vivo usa Cloud Firestore. Los valores NO van en el
+ *  repositorio (es público): se leen de variables de entorno al
+ *  compilar. En local, crea un archivo .env.local con:
  *
- *  Para activar la sala en vivo entre varios celulares:
- *   1. Entra a https://console.firebase.google.com y crea un proyecto.
- *   2. Menú "Realtime Database" → Crear base de datos → modo de prueba.
- *   3. Configuración del proyecto → Tus apps → Web (</>) → registra la app.
- *   4. Copia los valores que te muestra y pégalos abajo.
- *   5. Listo. La app detecta sola que ya está configurada.
+ *    VITE_FIREBASE_API_KEY=...
+ *    VITE_FIREBASE_AUTH_DOMAIN=...
+ *    VITE_FIREBASE_PROJECT_ID=...
+ *    VITE_FIREBASE_STORAGE_BUCKET=...
+ *    VITE_FIREBASE_MESSAGING_SENDER_ID=...
+ *    VITE_FIREBASE_APP_ID=...
+ *    VITE_FIREBASE_FIRESTORE_DATABASE_ID=...
  *
- *  Nota: databaseURL es obligatorio; termina en .firebasedatabase.app
- *  o en .firebaseio.com según la región que elijas.
+ *  En Cloudflare se cargan las mismas variables en la configuración
+ *  de compilación. Si faltan, la app avisa en vez de funcionar a
+ *  medias (ver src/net/room.ts).
  */
+const env = import.meta.env;
+
 export const firebaseConfig = {
-  apiKey: '',
-  authDomain: '',
-  databaseURL: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: env.VITE_FIREBASE_API_KEY ?? '',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN ?? '',
+  projectId: env.VITE_FIREBASE_PROJECT_ID ?? '',
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET ?? '',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '',
+  appId: env.VITE_FIREBASE_APP_ID ?? '',
+  firestoreDatabaseId: env.VITE_FIREBASE_FIRESTORE_DATABASE_ID ?? '',
 };
 
 export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey && firebaseConfig.databaseURL && firebaseConfig.projectId
+  firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.firestoreDatabaseId
 );

@@ -5,4 +5,5 @@ export default defineConfig({
   plugins: [react()],
   base: './',
   build: { outDir: 'dist', chunkSizeWarningLimit: 1200 },
+  server: { host: '0.0.0.0', port: 3000, allowedHosts: 'all', strictPort: true },
 });

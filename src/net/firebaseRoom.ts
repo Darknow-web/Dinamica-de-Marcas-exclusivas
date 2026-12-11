@@ -1,20 +1,22 @@
 import { initializeApp } from 'firebase/app';
 import {
-  getDatabase, ref, set, get, update, onValue, onDisconnect, runTransaction,
-} from 'firebase/database';
+  getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, runTransaction
+} from 'firebase/firestore';
 import { firebaseConfig } from '../config/firebase';
 import { makeTeams } from '../game/teams';
 import type { Phase, PlayerSeed, RoomAPI, RoomState, Team } from './types';
 import { newCode } from './localRoom';
 
 /** Firebase se inicializa la primera vez que se usa, no al importar. */
-let _db: ReturnType<typeof getDatabase> | null = null;
+let _db: ReturnType<typeof getFirestore> | null = null;
 const database = () => {
-  if (!_db) _db = getDatabase(initializeApp(firebaseConfig));
+  if (!_db) {
+    const app = initializeApp(firebaseConfig);
+    _db = getFirestore(app, (firebaseConfig as any).firestoreDatabaseId || '(default)');
+  }
   return _db;
 };
-const at = (path: string) => ref(database(), path);
-const roomRef = (code: string) => at(`rooms/${code}`);
+const roomRef = (code: string) => doc(database(), `rooms/${code}`);
 
 /** Firebase omite los objetos y arreglos vacíos: hay que reponerlos */
 const hydrate = (code: string, v: any): RoomState | null => {
@@ -45,27 +47,41 @@ const hydrate = (code: string, v: any): RoomState | null => {
   };
 };
 
-/** Marca al jugador en línea y programa su desconexión automática */
 const presence = (code: string, uid: string) => {
-  const online = at(`rooms/${code}/players/${uid}/online`);
-  void set(online, true);
-  void onDisconnect(online).set(false);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', () => {
+      // Best-effort cleanup for Firestore since it lacks onDisconnect
+      try {
+        const ref = roomRef(code);
+        void updateDoc(ref, { [`players.${uid}.online`]: false });
+      } catch (e) {
+        // Ignored
+      }
+    });
+  }
 };
 
 export const firebaseRoom: RoomAPI = {
   live: true,
 
   async create(host: PlayerSeed, nGroups: number) {
+    console.log('[firebaseRoom] create called', host, nGroups);
     for (let i = 0; i < 6; i++) {
       const code = newCode();
-      if ((await get(roomRef(code))).exists()) continue;
+      console.log('[firebaseRoom] checking code', code);
+      if ((await getDoc(roomRef(code))).exists()) {
+        console.log('[firebaseRoom] code exists, retrying', code);
+        continue;
+      }
       const teams = makeTeams(nGroups);
-      await set(roomRef(code), {
+      console.log('[firebaseRoom] saving doc', code);
+      await setDoc(roomRef(code), {
         hostUid: host.uid, phase: 'lobby', nGroups,
         order: Object.keys(teams), turn: 0,
         players: { [host.uid]: { ...host, teamId: null, online: true, lastSeen: Date.now() } },
         teams, createdAt: Date.now(),
       });
+      console.log('[firebaseRoom] saved doc, returning', code);
       presence(code, host.uid);
       return code;
     }
@@ -73,22 +89,63 @@ export const firebaseRoom: RoomAPI = {
   },
 
   async join(code, me) {
-    const snap = await get(roomRef(code));
+    console.log('[firebaseRoom] join called', code, me);
+    const snap = await getDoc(roomRef(code));
     if (!snap.exists()) return false;
-    const prev = snap.val()?.players?.[me.uid];
-    await update(at(`rooms/${code}/players/${me.uid}`), {
-      ...me, teamId: prev?.teamId ?? null, online: true, lastSeen: Date.now(),
+    const prev = snap.data()?.players?.[me.uid];
+    
+    await updateDoc(roomRef(code), {
+      [`players.${me.uid}`]: { ...me, teamId: prev?.teamId ?? null, online: true, lastSeen: Date.now() }
     });
     presence(code, me.uid);
     return true;
   },
 
   subscribe(code, cb) {
-    return onValue(roomRef(code), (snap) => cb(hydrate(code, snap.val())));
+    console.log('[firebaseRoom] subscribe called', code);
+    return onSnapshot(roomRef(code), (snap) => {
+      console.log('[firebaseRoom] onSnapshot fired', code, snap.exists(), snap.data());
+      cb(hydrate(code, snap.data()));
+    }, (error) => {
+      console.error('[firebaseRoom] onSnapshot error', error);
+    });
   },
 
-  async set(code, path, value) { await set(at(`rooms/${code}/${path}`), value ?? null); },
-  async merge(code, path, patch) { await update(at(`rooms/${code}/${path}`), patch); },
-  async transact(code, path, fn) { await runTransaction(at(`rooms/${code}/${path}`), (cur) => fn(cur)); },
-  async leave(code, uid) { await set(at(`rooms/${code}/players/${uid}/online`), false); },
+  async set(code, path, value) {
+    const fieldPath = path.replace(/\//g, '.');
+    await updateDoc(roomRef(code), { [fieldPath]: value ?? null });
+  },
+
+  async merge(code, path, patch) {
+    const fieldPath = path.replace(/\//g, '.');
+    const updates: Record<string, any> = {};
+    for (const [k, v] of Object.entries(patch)) {
+      updates[`${fieldPath}.${k}`] = v;
+    }
+    await updateDoc(roomRef(code), updates);
+  },
+
+  async transact(code, path, fn) {
+    const fieldPath = path.replace(/\//g, '.');
+    await runTransaction(database(), async (transaction) => {
+      const docSnap = await transaction.get(roomRef(code));
+      if (!docSnap.exists()) return;
+      const data = docSnap.data();
+      let cur: any = data;
+      for (const part of path.split('/')) {
+        if (cur == null) break;
+        cur = cur[part];
+      }
+      const next = fn(cur);
+      transaction.update(roomRef(code), { [fieldPath]: next });
+    });
+  },
+
+  async leave(code, uid) {
+    try {
+      await updateDoc(roomRef(code), { [`players.${uid}.online`]: false });
+    } catch (e) {
+      // Ignore if document doesn't exist
+    }
+  },
 };

@@ -92,6 +92,18 @@ function HostPanel({ state, order, current, todosListos }: {
 }) {
   const enJuego = current?.quiz && !current.quiz.finishedAt;
   const q = current?.quiz ? current.quiz.questions[current.quiz.idx] : null;
+  const answered = current?.quiz?.answers?.[current.quiz.idx];
+
+  useEffect(() => {
+    if (answered && q) {
+      if (answered.option === q.answer) {
+        sfx.correct();
+        burst(0.5, 0.5);
+      } else {
+        sfx.wrong();
+      }
+    }
+  }, [answered, q]);
 
   const mover = async (i: number, dir: -1 | 1) => {
     const j = i + dir;
@@ -139,10 +151,19 @@ function HostPanel({ state, order, current, todosListos }: {
           {q.brandId && !q.image && <BrandHero brand={brandById(q.brandId)} compact />}
           <div className="big-q">{q.prompt}</div>
           <div className="stack" style={{ gap: 8 }}>
-            {q.options.map((o) => (
-              <div key={o} className="opt" style={{ fontSize: 15 }}>{o}</div>
-            ))}
+            {q.options.map((o) => {
+              const esCorrecta = o === q.answer;
+              const cls = answered ? (esCorrecta ? 'opt ok' : o === answered.option ? 'opt bad' : 'opt dim') : 'opt';
+              return (
+                <div key={o} className={cls} style={{ fontSize: 15 }}>{o}</div>
+              );
+            })}
           </div>
+          {answered && (
+            <motion.div className="card-quote" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              {answered.option === q.answer ? '¡Correcto! ' : ''}{q.why}
+            </motion.div>
+          )}
           <div className="tiny center">Proyecta esta pantalla. El líder marca desde su celular.</div>
         </div>
       )}
@@ -200,6 +221,17 @@ function TurnBoard({ state, team, soyLider }: { state: RoomState; team: Team; so
   const answered = quiz.answers?.[quiz.idx];
 
   useEffect(() => { setPicked(null); setLeft(restante(quiz, info?.seconds ?? 20)); }, [quiz.idx, info?.seconds]);
+
+  useEffect(() => {
+    if (answered && !soyLider && q) {
+      if (answered.option === q.answer) {
+        sfx.correct();
+        burst(0.5, 0.5);
+      } else {
+        sfx.wrong();
+      }
+    }
+  }, [answered, soyLider, q]);
 
   useEffect(() => {
     if (!q || answered) return;
